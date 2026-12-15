@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apple Analytics & Crash Log Reader — iPadOS, iOS & AirPods Diagnostics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            console: {
+              bg: '#0B0E14',
+              surface: '#131822',
+              card: '#181F2C',
+              border: '#263042',
+              accent: '#2F81F7',
+              accentHover: '#4C93FA',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(130, 145, 170, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(130, 145, 170, 0.55); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-console-bg dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Toast Container Non-Blocking -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- Header / Navbar -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-console-surface/85 backdrop-blur-md border-b border-slate-200 dark:border-console-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-lg font-bold tracking-tight truncate">Apple Analytics & Crash Log Reader</h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">Pembaca Multi-File Diagnostik iPadOS, iOS, AirPods & Crash Log</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden md:flex items-center gap-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 px-3 py-1.5 rounded-full text-xs font-medium">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>100% Lokal di Browser</span>
+        </div>
+
+        <!-- Theme Toggle Button -->
+        <button id="btnThemeToggle" type="button" onclick="toggleTheme()" title="Ganti Tema Terang / Gelap" class="p-2.5 rounded-xl border border-slate-200 dark:border-console-border bg-white dark:bg-console-card text-slate-600 dark:text-slate-300 hover:border-blue-500 transition-colors">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- PANEL INPUT: MULTI-FILE UPLOAD & COPY-PASTE -->
+    <section class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-console-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-bold">Impor File Log atau Tempel Teks</h2>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">Multi-File Batch</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Unggah banyak file <code class="font-mono bg-slate-100 dark:bg-console-card px-1.5 py-0.5 rounded">.ips</code>, <code class="font-mono bg-slate-100 dark:bg-console-card px-1.5 py-0.5 rounded">.synced</code>, <code class="font-mono bg-slate-100 dark:bg-console-card px-1.5 py-0.5 rounded">.json</code>, atau <code class="font-mono bg-slate-100 dark:bg-console-card px-1.5 py-0.5 rounded">.txt</code> sekaligus, atau tempel teks log di bawah.
+          </p>
+        </div>
+
+        <!-- Switcher Mode Input -->
+        <div class="inline-flex bg-slate-100 dark:bg-console-card p-1 rounded-xl self-start lg:self-auto shrink-0 border border-slate-200/70 dark:border-console-border">
+          <button id="btnModeUpload" type="button" onclick="switchInputMode('upload')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-blue-600 text-white shadow-sm flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Upload Banyak File
+          </button>
+          <button id="btnModePaste" type="button" onclick="switchInputMode('paste')" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Tempel Teks (Copas)
+          </button>
+        </div>
+      </div>
+
+      <!-- AREA UPLOAD BANYAK FILE (DRAG & DROP) -->
+      <div id="panelUpload" class="p-4 sm:p-6 space-y-4">
+        <div
+          id="dropZone"
+          class="border-2 border-dashed border-slate-300 dark:border-console-border hover:border-blue-500 dark:hover:border-blue-500 bg-slate-50/70 dark:bg-console-card/50 hover:bg-blue-500/5 rounded-2xl p-6 sm:p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-3"
+        >
+          <input type="file" id="fileInput" multiple accept=".ips,.synced,.json,.txt,.log,*/*" class="hidden" />
+          <div class="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm sm:text-base font-bold">Pilih Banyak File Sekaligus atau Seret (Drag & Drop) ke Sini</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Anda bisa memilih 5, 10, atau puluhan file <code class="font-mono">.ips</code> & <code class="font-mono">.ips.ca.synced</code> bersamaan untuk membandingkan baterai dan merekap semua crash.
+            </p>
+          </div>
+        </div>
+
+        <!-- 4 Tombol Contoh Cepat -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Muat Contoh Log:</span>
+            <button type="button" onclick="loadSample('analytics')" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-all">
+              1) Analytics iPad + AirPods (211)
+            </button>
+            <button type="button" onclick="loadSample('accessoryCrash')" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-all">
+              2) AccessoryCrash AirPods (305)
+            </button>
+            <button type="button" onclick="loadSample('jetsam')" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-all">
+              3) JetsamEvent RAM Penuh (298)
+            </button>
+            <button type="button" onclick="loadSample('panic')" class="text-xs font-medium px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-all">
+              4) Kernel Panic (210)
+            </button>
+          </div>
+
+          <button type="button" onclick="loadAllSamplesBatch()" class="text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-700 dark:hover:bg-slate-600 transition-all">
+            Muat Semua Contoh (Simulasi Batch)
+          </button>
+        </div>
+      </div>
+
+      <!-- AREA COPY-PASTE TEKS -->
+      <div id="panelPaste" class="hidden p-4 sm:p-6 space-y-4">
+        <div class="relative">
+          <textarea
+            id="rawLogInput"
+            rows="6"
+            placeholder='Tempel (paste) isi file Analytics, AccessoryCrash, JetsamEvent, atau panic-full di sini...'
+            class="w-full rounded-xl border border-slate-300 dark:border-console-border bg-slate-50 dark:bg-console-card focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 p-3.5 text-xs sm:text-sm font-mono outline-none resize-y transition-all"
+          ></textarea>
+          <div id="charCounter" class="absolute bottom-3 right-3 text-[11px] font-mono text-slate-400 bg-white/90 dark:bg-console-surface/90 px-2 py-0.5 rounded border border-slate-200 dark:border-console-border pointer-events-none">
+            0 karakter
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="handlePasteAction('replace')" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              Analisis Teks
+            </button>
+
+            <button type="button" onclick="handlePasteAction('append')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Tambahkan ke Daftar File
+            </button>
+          </div>
+
+          <button type="button" onclick="clearTextarea()" class="text-xs sm:text-sm text-slate-500 hover:text-rose-500 font-medium px-3 py-2 rounded-xl hover:bg-rose-500/10 transition-all">
+            Kosongkan Kotak Teks
+          </button>
+        </div>
+      </div>
+
+      <!-- Error Alert Box -->
+      <div id="errorAlert" class="hidden mx-4 sm:mx-6 mb-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs sm:text-sm flex items-start gap-3">
+        <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div class="flex-1">
+          <p class="font-bold">Gagal Memproses Log</p>
+          <p id="errorAlertMessage" class="mt-0.5"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANDUAN AWAL (Tampil jika belum ada file dimuat) -->
+    <section id="emptyStateSection" class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 sm:p-6 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-console-border">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-md">Panduan Diagnostik Apple</span>
+          <h3 class="text-base sm:text-lg font-bold mt-2">Cara Mengambil & Menganalisis File dari Analytics Logs iPad / iPhone</h3>
+        </div>
+        <button type="button" onclick="switchDashboardOnlyDictionary()" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline self-start sm:self-auto">
+          Buka Kamus Kode bug_type Lengkap &rarr;
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border">
+          <span class="inline-flex w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold items-center justify-center mb-2">1</span>
+          <p class="font-bold">Buka Analytics Logs</p>
+          <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">Buka <strong>Settings</strong> &rarr; <strong>Privacy & Security</strong> &rarr; <strong>Analytics & Improvements</strong> &rarr; <strong>Analytics Data</strong>.</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border">
+          <span class="inline-flex w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold items-center justify-center mb-2">2</span>
+          <p class="font-bold">Gunakan Tombol "Select" untuk Banyak File</p>
+          <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">Ketuk <strong>Select</strong> di kanan atas, centang beberapa file sekaligus (misal <code class="font-mono text-xs">Analytics-2026-...</code> & <code class="font-mono text-xs">AccessoryCrash</code>), lalu <strong>Share &rarr; Save to Files</strong>.</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border">
+          <span class="inline-flex w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold items-center justify-center mb-2">3</span>
+          <p class="font-bold">Upload Semua ke Web Ini</p>
+          <p class="text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">Pilih semua file tadi di kolom upload. Web otomatis merekap semua crash, mengecek tanggal aktivasi AirPods, dan membandingkan tren Battery Health.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- AREA HASIL ANALISIS & MULTI-FILE WORKSPACE                           -->
+    <!-- ===================================================================== -->
+    <section id="workspaceSection" class="hidden space-y-6">
+
+      <!-- 1. BILAH DAFTAR FILE DIMUAT (BATCH FILE SWITCHER) -->
+      <div id="batchSwitcherCard" class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold">Daftar File Dimuat (<span id="loadedFilesCount">0</span>)</h3>
+            <span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">&bull; Klik kartu file untuk melihat detail lengkapnya</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="triggerAddMoreFiles()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition-all flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Tambah File Lagi
+            </button>
+            <button type="button" onclick="clearAllFiles()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 transition-all">
+              Hapus Semua
+            </button>
+          </div>
+        </div>
+
+        <!-- Horizontal Scroll Cards untuk Setiap File -->
+        <div id="batchFileList" class="flex items-stretch gap-3 overflow-x-auto pb-2"></div>
+      </div>
+
+      <!-- 2. PANEL RINGKASAN & TREN MULTI-FILE (MUNCUL SAAT >= 2 FILE) -->
+      <div id="batchOverviewPanel" class="hidden bg-white dark:bg-console-surface rounded-2xl border border-blue-500/30 p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-console-border pb-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2.5 py-0.5 rounded-md">Analisis Gabungan (Batch Summary)</span>
+            <h3 class="text-base sm:text-lg font-bold mt-1.5">Ringkasan Multi-File & Tren Kesehatan Baterai</h3>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Otomatis memindai seluruh file yang Anda unggah</p>
+        </div>
+
+        <!-- 4 Kartu Statistik Batch -->
+        <div id="batchStatsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+
+        <!-- Rekap Crash & Peringatan Lintas File -->
+        <div id="batchCrashRecapBox" class="hidden space-y-2.5"></div>
+
+        <!-- Tren Baterai Antar-Tanggal -->
+        <div id="batchBatteryTrendBox" class="hidden space-y-3"></div>
+      </div>
+
+      <!-- 3. BANNER DETEKSI PERANGKAT UNTUK FILE AKTIF -->
+      <div id="activeDeviceBanner" class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start sm:items-center gap-4">
+            <div id="deviceBigIcon" class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0"></div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="severityPill" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md">Status</span>
+                <span id="bugTypePill" class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-console-card text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-console-border">bug_type: 211</span>
+              </div>
+              <h2 id="detectedDeviceTitle" class="text-xl sm:text-2xl font-bold mt-1">iPad (Wi-Fi Only)</h2>
+              <p id="detectedDeviceSubtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">-</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:items-end gap-1.5 text-xs bg-slate-50 dark:bg-console-card px-4 py-3 rounded-xl border border-slate-200/80 dark:border-console-border self-start lg:self-auto">
+            <span id="activeFileNameLabel" class="font-mono font-semibold text-blue-600 dark:text-blue-400 truncate max-w-xs">file.ips</span>
+            <span id="headerTimestampDisplay" class="font-medium">-</span>
+            <span id="headerRecordCountDisplay" class="text-[11px] text-slate-500 dark:text-slate-400">0 entri</span>
+          </div>
+        </div>
+
+        <!-- Kartu Bukti Deteksi Teknis -->
+        <div class="pt-4 border-t border-slate-200 dark:border-console-border">
+          <p class="text-xs font-semibold mb-2.5 flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Bukti Deteksi Teknis Perangkat:
+          </p>
+          <div id="detectionEvidenceList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- 4. NAVIGASI 6 TAB LENGKAP -->
+      <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-1.5 shadow-sm overflow-x-auto no-scrollbar">
+        <nav class="flex items-center gap-1 min-w-max" role="tablist">
+          <button type="button" data-tab="overview" onclick="switchTab('overview')" class="nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            Ringkasan & Perangkat
+          </button>
+
+          <button type="button" data-tab="battery" onclick="switchTab('battery')" class="nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Kesehatan Baterai
+            <span id="badgeBatteryPct" class="hidden text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">90%</span>
+          </button>
+
+          <button type="button" data-tab="accessories" onclick="switchTab('accessories')" class="nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+            Aksesori & AirPods
+            <span id="badgeAccessoryCount" class="hidden text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-blue-500/15 text-blue-600 dark:text-blue-400">0</span>
+          </button>
+
+          <button type="button" data-tab="crash" onclick="switchTab('crash')" class="nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            Diagnosa & Crash
+            <span id="badgeCrashAlert" class="hidden text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400">!</span>
+          </button>
+
+          <button type="button" data-tab="dictionary" onclick="switchTab('dictionary')" class="nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            Kamus bug_type
+          </button>
+
+          <button type="button" data-tab="explorer" onclick="switchTab('explorer')" class="nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+            Penjelajah Semua Data
+            <span id="badgeTotalRows" class="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-console-card text-slate-700 dark:text-slate-300">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- TAB 1: RINGKASAN & PERANGKAT -->
+      <div id="panel-overview" class="tab-panel space-y-6"></div>
+
+      <!-- TAB 2: KESEHATAN BATERAI -->
+      <div id="panel-battery" class="tab-panel hidden space-y-6"></div>
+
+      <!-- TAB 3: AKSESORI & AIRPODS -->
+      <div id="panel-accessories" class="tab-panel hidden space-y-6"></div>
+
+      <!-- TAB 4: DIAGNOSA & CRASH -->
+      <div id="panel-crash" class="tab-panel hidden space-y-6"></div>
+
+      <!-- TAB 5: KAMUS BUG_TYPE LENGKAP -->
+      <div id="panel-dictionary" class="tab-panel hidden space-y-4">
+        <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold">Kamus Kode <code class="font-mono text-blue-600 dark:text-blue-400">bug_type</code> Apple (iPadOS & iOS)</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Referensi lengkap arti nomor kode pada file Analytics Logs beserta tingkat keparahannya.</p>
+            </div>
+            <div class="relative w-full md:w-80">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                id="dictSearchInput"
+                oninput="renderDictionaryPanel()"
+                placeholder="Cari kode (misal 211, 305, 298, panic)..."
+                class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 dark:border-console-border bg-slate-50 dark:bg-console-card text-xs sm:text-sm outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+
+          <!-- Filter Kategori Kamus -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-dict-filter="all" onclick="setDictFilter('all')" class="dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">Semua Kode</button>
+            <button type="button" data-dict-filter="normal" onclick="setDictFilter('normal')" class="dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-console-card text-slate-600 dark:text-slate-300">Normal / Telemetri</button>
+            <button type="button" data-dict-filter="warning" onclick="setDictFilter('warning')" class="dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-console-card text-slate-600 dark:text-slate-300">Peringatan Ringan</button>
+            <button type="button" data-dict-filter="accessory" onclick="setDictFilter('accessory')" class="dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-console-card text-slate-600 dark:text-slate-300">Crash Aksesori / Aplikasi</button>
+            <button type="button" data-dict-filter="critical" onclick="setDictFilter('critical')" class="dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-console-card text-slate-600 dark:text-slate-300">Error Sistem Serius</button>
+          </div>
+        </div>
+
+        <div id="dictionaryGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- TAB 6: PENJELAJAH SEMUA DATA (RAW JSON EXPLORER) -->
+      <div id="panel-explorer" class="tab-panel hidden space-y-4">
+        <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="text"
+              id="explorerSearchInput"
+              oninput="renderExplorerPanel()"
+              placeholder="Cari nama metrik, parameter, atau nilai (misal: CycleCount, A2968, panicString, rpages)..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-console-border bg-slate-50 dark:bg-console-card text-xs sm:text-sm outline-none focus:border-blue-500"
+            />
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 shrink-0">
+            Menampilkan <strong id="explorerCountDisplay" class="text-slate-900 dark:text-white">0</strong> entri
+          </div>
+        </div>
+
+        <div id="explorerList" class="space-y-3"></div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-console-border bg-white dark:bg-console-surface py-4 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <p>Apple Analytics & Crash Log Reader &bull; iPadOS, iOS & AirPods Diagnostics</p>
+      <p>Seluruh pemrosesan log berjalan 100% lokal di browser Anda</p>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. KAMUS DATA APPLE (BUG_TYPE, SKU, AKSESORI, WIFI, POLA KERNEL PANIC)
+    // =========================================================================
+    const BUG_TYPE_CATALOG = [
+      {
+        code: '211',
+        filePattern: 'Analytics-YYYY-MM-DD-0900xx.ips.ca.synced / ...session.ips.ca.synced',
+        title: 'CoreAnalytics Telemetry (Statistik Harian / Mingguan)',
+        category: 'normal',
+        severityLabel: 'Normal / Telemetri',
+        desc: 'Laporan rutin harian (jam 09.00) atau mingguan berisi statistik penggunaan perangkat, data Battery Health & Cycle Count (pada file harian), serta metrik aksesori terhubung.',
+        action: 'Tidak perlu tindakan apa pun. File ini normal dan otomatis dibuat setiap hari.'
+      },
+      {
+        code: '225',
+        filePattern: 'CoreAnalytics-MetricSnapshot / Internal Log',
+        title: 'CoreAnalytics Metric Snapshot',
+        category: 'normal',
+        severityLabel: 'Normal / Telemetri',
+        desc: 'Cuplikan metrik kinerja sistem latar belakang yang dikumpulkan oleh kerangka kerja CoreAnalytics Apple.',
+        action: 'Aman dan normal. Merupakan bagian dari telemetri standar sistem.'
+      },
+      {
+        code: '226',
+        filePattern: 'BackgroundTask-Analytics / Internal Log',
+        title: 'Background Task & Resource Aggregation',
+        category: 'normal',
+        severityLabel: 'Normal / Telemetri',
+        desc: 'Catatan agregasi tugas latar belakang dan efisiensi pemakaian daya aplikasi.',
+        action: 'Aman dan normal.'
+      },
+      {
+        code: '278',
+        filePattern: 'Powerlog / NetworkDiagnostic',
+        title: 'Powerlog & Connectivity Telemetry',
+        category: 'normal',
+        severityLabel: 'Normal / Telemetri',
+        desc: 'Catatan konsumsi daya komponen nirkabel (Wi-Fi, Bluetooth) dan manajemen energi sistem.',
+        action: 'Aman dan normal.'
+      },
+      {
+        code: '303',
+        filePattern: 'NetworkDiagnostic / WiFi-Log',
+        title: 'Network & Wi-Fi State Diagnostic',
+        category: 'normal',
+        severityLabel: 'Normal / Telemetri',
+        desc: 'Log diagnostik transisi koneksi Wi-Fi, latensi jaringan, dan status DNS.',
+        action: 'Aman. Hanya perlu diperhatikan jika Wi-Fi sering terputus sendiri.'
+      },
+      {
+        code: '313',
+        filePattern: 'SystemStability-Metric',
+        title: 'System Stability Heartbeat Metric',
+        category: 'normal',
+        severityLabel: 'Normal / Telemetri',
+        desc: 'Indikator kestabilan layanan sistem secara berkala.',
+        action: 'Aman dan normal.'
+      },
+      {
+        code: '193',
+        filePattern: 'LowBatteryLog-YYYY-MM-DD-....ips',
+        title: 'Low Battery Event Log (Baterai Habis)',
+        category: 'warning',
+        severityLabel: 'Peringatan Ringan',
+        desc: 'Tercatat ketika perangkat mati otomatis karena kapasitas baterai mencapai batas tegangan minimum (0%).',
+        action: 'Hindari membiarkan baterai habis total hingga mati terlalu sering agar umur sel baterai lebih awet.'
+      },
+      {
+        code: '298',
+        filePattern: 'JetsamEvent-YYYY-MM-DD-....ips',
+        title: 'JetsamEvent (Memori RAM Penuh / Pembersihan Proses)',
+        category: 'warning',
+        severityLabel: 'Peringatan Memori',
+        desc: 'iPadOS/iOS menutup proses atau aplikasi latar belakang secara otomatis karena kapasitas RAM mencapai batas maksimum.',
+        action: 'Wajar jika sesekali terjadi saat membuka game/aplikasi berat. Jika sering terjadi, tutup aplikasi berat yang tidak dipakai atau restart perangkat.'
+      },
+      {
+        code: '301',
+        filePattern: 'SiriSearchFeedback / Spotlight-Log',
+        title: 'Spotlight / Siri Indexing Diagnostic',
+        category: 'warning',
+        severityLabel: 'Peringatan Ringan',
+        desc: 'Catatan proses pengindeksan pencarian sistem atau Siri.',
+        action: 'Umumnya tidak berdampak pada pemakaian harian.'
+      },
+      {
+        code: '327',
+        filePattern: 'ThermalLevel / Temperature-Log',
+        title: 'Thermal Pressure Warning (Suhu Tinggi)',
+        category: 'warning',
+        severityLabel: 'Peringatan Suhu',
+        desc: 'Sistem mendeteksi peningkatan suhu perangkat sehingga menurunkan kecerahan layar atau kecepatan pengisian daya sementara.',
+        action: 'Lepaskan casing tebal saat mengisi daya atau bermain game berat di ruangan panas.'
+      },
+      {
+        code: '305',
+        filePattern: 'AccessoryCrash-YYYY-MM-DD-....ips',
+        title: 'Accessory Crash / Firmware Panic (AirPods / Pencil)',
+        category: 'accessory',
+        severityLabel: 'Crash Aksesori',
+        desc: 'Firmware di dalam aksesori Apple (misalnya casing AirPods Pro 2 A2968) mengalami hang/HARDFAULT sesaat—sering kali saat proses update firmware OTA (uarpL4Service) kehabisan memori heap—lalu restart otomatis.',
+        action: 'Bukan kerusakan iPad/iPhone. Letakkan AirPods di dalam casing tertutup sambil di-charge di dekat iPad selama 30 menit agar update firmware selesai.'
+      },
+      {
+        code: '109',
+        filePattern: 'NamaAplikasi-YYYY-MM-DD-....ips',
+        title: 'Application Crash Report (Aplikasi Terhenti)',
+        category: 'accessory',
+        severityLabel: 'Crash Aplikasi',
+        desc: 'Aplikasi pihak ketiga atau bawaan tiba-tiba tertutup (force close) akibat bug pada kode aplikasi tersebut (seperti EXC_BAD_ACCESS atau EXC_CRASH).',
+        action: 'Perbarui aplikasi melalui App Store atau restart aplikasi.'
+      },
+      {
+        code: '309',
+        filePattern: 'AppCrash / SpringBoard-YYYY-MM-DD-....ips',
+        title: 'App / UI Process Crash (EXC_CRASH)',
+        category: 'accessory',
+        severityLabel: 'Crash Aplikasi',
+        desc: 'Laporan crash standar pada format JSON v2 untuk aplikasi atau antarmuka SpringBoard yang berhenti mendadak.',
+        action: 'Pastikan aplikasi dan versi iPadOS/iOS sudah diperbarui ke versi terbaru.'
+      },
+      {
+        code: '308',
+        filePattern: 'ExcResource_NamaProses-YYYY-MM-DD-....ips',
+        title: 'Excessive Resource Consumption (CPU / Disk / Wakeups)',
+        category: 'accessory',
+        severityLabel: 'Crash Resource',
+        desc: 'Sistem menghentikan proses karena menggunakan CPU terlalu tinggi (misal >80% terus-menerus) atau menulis data terlalu berlebihan di latar belakang.',
+        action: 'Periksa aplikasi yang tercatat pada nama file; perbarui atau instal ulang jika menguras baterai.'
+      },
+      {
+        code: '202',
+        filePattern: 'cpu_resource_fatal / watchdog-....ips',
+        title: 'CPU Resource Fatal / Process Watchdog',
+        category: 'accessory',
+        severityLabel: 'Crash Proses',
+        desc: 'Proses sistem atau aplikasi tidak merespons dalam batas waktu watchdog sehingga dihentikan paksa oleh kernel.',
+        action: 'Restart perangkat jika antarmuka sempat macet (freeze).'
+      },
+      {
+        code: '288',
+        filePattern: 'CoreAnimation / WindowServer-....ips',
+        title: 'Graphics / Display Pipeline Timeout',
+        category: 'accessory',
+        severityLabel: 'Crash Grafis',
+        desc: 'Gangguan sementara pada rendering grafis layar (respring singkat).',
+        action: 'Lakukan restart perangkat jika layar sempat berkedip atau kembali ke layar kunci.'
+      },
+      {
+        code: '145',
+        filePattern: 'BasebandCrash / CommCenter-....ips',
+        title: 'Baseband / Modem Seluler Reset',
+        category: 'critical',
+        severityLabel: 'Error Modem',
+        desc: 'Chip modem seluler mengalami gangguan komunikasi dan melakukan reset sinyal.',
+        action: 'Nyalakan dan matikan Airplane Mode, atau perbarui pengaturan operator.'
+      },
+      {
+        code: '151',
+        filePattern: 'iBootPanic / BootFailure-....ips',
+        title: 'Bootloader / iBoot Failure',
+        category: 'critical',
+        severityLabel: 'Error Sistem Serius',
+        desc: 'Kegagalan pada tahap awal proses booting sistem operasi.',
+        action: 'Cadangkan data segera dan lakukan pemulihan (Restore) melalui Finder/iTunes jika berulang.'
+      },
+      {
+        code: '184',
+        filePattern: 'IOPanic / HardwareFault-....ips',
+        title: 'I/O Subsystem Panic',
+        category: 'critical',
+        severityLabel: 'Error Sistem Serius',
+        desc: 'Kegagalan komunikasi antara prosesor utama dengan jalur perangkat keras I/O.',
+        action: 'Periksa apakah terjadi setelah terjatuh atau terkena cairan; konsultasikan ke servis resmi jika sering restart.'
+      },
+      {
+        code: '115',
+        filePattern: 'ResetCounter-YYYY-MM-DD-....ips',
+        title: 'Reset Counter (Catatan Restart Tidak Normal)',
+        category: 'critical',
+        severityLabel: 'Error Sistem Serius',
+        desc: 'Mencatat riwayat perangkat yang mati atau restart mendadak tanpa melalui tombol Shut Down normal.',
+        action: 'Cek apakah ada file panic-full pada jam yang sama untuk mengetahui penyebab restart.'
+      },
+      {
+        code: '110',
+        filePattern: 'panic-base-YYYY-MM-DD-....ips',
+        title: 'Kernel Panic Base Log',
+        category: 'critical',
+        severityLabel: 'Kernel Panic',
+        desc: 'Catatan dasar terjadinya Kernel Panic yang menyebabkan perangkat langsung restart sendiri.',
+        action: 'Buka file panic-full terkait untuk melihat baris panicString penyebab pastinya.'
+      },
+      {
+        code: '210',
+        filePattern: 'panic-full-YYYY-MM-DD-....ips',
+        title: 'Kernel Panic Full (Restart Mendadak Sistem)',
+        category: 'critical',
+        severityLabel: 'Kernel Panic',
+        desc: 'Error tingkat kernel paling kritis yang memaksa iPad/iPhone restart otomatis untuk melindungi sistem. Sering dipicu oleh sensor perangkat keras (seperti Thermalmonitord, mic1, prs0), memori, atau bug kernel.',
+        action: 'Unggah file panic-full ke tab Diagnosa & Crash untuk mendeteksi baris penyebab spesifiknya.'
+      },
+      {
+        code: '409',
+        filePattern: 'AuthList / SecuritySubSystem-....ips',
+        title: 'Security / SEP (Secure Enclave) Diagnostic',
+        category: 'critical',
+        severityLabel: 'Error Keamanan',
+        desc: 'Gangguan komunikasi dengan chip keamanan Secure Enclave (Face ID / Touch ID / Passcode).',
+        action: 'Restart perangkat dan pastikan pembaruan iPadOS/iOS terpasang.'
+      }
+    ];
+
+    const SKU_COUNTRIES = {
+      'LL/A': 'Amerika Serikat (US)',
+      'PA/A': 'Indonesia (Resmi iBox / Digimap)',
+      'ID/A': 'Indonesia (Resmi)',
+      'SA/A': 'Indonesia / Asia Tenggara',
+      'ZP/A': 'Hong Kong / Makau',
+      'ZA/A': 'Singapura',
+      'MY/A': 'Malaysia',
+      'TH/A': 'Thailand',
+      'VN/A': 'Vietnam',
+      'J/A': 'Jepang',
+      'KH/A': 'Korea Selatan',
+      'CH/A': 'Tiongkok Daratan (China)',
+      'TA/A': 'Taiwan',
+      'B/A': 'Inggris Raya (UK) & Irlandia',
+      'ZD/A': 'Eropa (Jerman, Belanda, Swiss)',
+      'X/A': 'Australia & Selandia Baru',
+      'C/A': 'Kanada',
+      'AE/A': 'Uni Emirat Arab (UEA)',
+      'HN/A': 'India'
+    };
+
+    const WIFI_CHIPSETS = {
+      '4387': 'Broadcom BCM4387 (Wi-Fi 6 / 6E)',
+      '4388': 'Broadcom BCM4388 (Wi-Fi 6E / Wi-Fi 7)',
+      '4378': 'Broadcom BCM4378 (Wi-Fi 6)',
+      '4364': 'Broadcom BCM4364 (Wi-Fi 5 / 802.11ac)'
+    };
+
+    const ACCESSORY_MODELS = {
+      'A2968': { name: 'MagSafe Charging Case (USB-C) — AirPods Pro Gen 2', category: 'AirPods Case' },
+      'A2700': { name: 'MagSafe Charging Case (Lightning) — AirPods Pro Gen 2', category: 'AirPods Case' },
+      'A3047': { name: 'AirPods Pro (Gen 2, USB-C) — Earbud Kanan', category: 'AirPods Earbud' },
+      'A3048': { name: 'AirPods Pro (Gen 2, USB-C) — Earbud Kiri', category: 'AirPods Earbud' },
+      'A2698': { name: 'AirPods Pro (Gen 2, Lightning) — Earbud Kanan', category: 'AirPods Earbud' },
+      'A2699': { name: 'AirPods Pro (Gen 2, Lightning) — Earbud Kiri', category: 'AirPods Earbud' },
+      'A2190': { name: 'Wireless Charging Case — AirPods Pro Gen 1', category: 'AirPods Case' },
+      'A2083': { name: 'AirPods Pro (Gen 1) — Earbud Kanan', category: 'AirPods Earbud' },
+      'A2084': { name: 'AirPods Pro (Gen 1) — Earbud Kiri', category: 'AirPods Earbud' },
+      'A2566': { name: 'MagSafe Charging Case — AirPods Gen 3', category: 'AirPods Case' },
+      'A2897': { name: 'Lightning Charging Case — AirPods Gen 3', category: 'AirPods Case' },
+      'A2564': { name: 'AirPods (Gen 3) — Earbud Kiri', category: 'AirPods Earbud' },
+      'A2565': { name: 'AirPods (Gen 3) — Earbud Kanan', category: 'AirPods Earbud' },
+      'A3050': { name: 'AirPods 4 — Earbud Kiri', category: 'AirPods Earbud' },
+      'A3053': { name: 'AirPods 4 — Earbud Kanan', category: 'AirPods Earbud' },
+      'A3055': { name: 'AirPods 4 (ANC) — Earbud Kiri', category: 'AirPods Earbud' },
+      'A3056': { name: 'AirPods 4 (ANC) — Earbud Kanan', category: 'AirPods Earbud' },
+      'A3057': { name: 'Wireless Charging Case — AirPods 4 ANC', category: 'AirPods Case' },
+      'A3058': { name: 'Charging Case (USB-C) — AirPods 4', category: 'AirPods Case' },
+      'A2096': { name: 'AirPods Max (Lightning)', category: 'Headphones' },
+      'A3184': { name: 'AirPods Max (USB-C)', category: 'Headphones' },
+      'A3085': { name: 'Apple Pencil Pro', category: 'Stylus' },
+      'A2538': { name: 'Apple Pencil (USB-C)', category: 'Stylus' },
+      'A2051': { name: 'Apple Pencil (Generasi ke-2)', category: 'Stylus' },
+      'A1603': { name: 'Apple Pencil (Generasi ke-1)', category: 'Stylus' },
+      'A2975': { name: 'Magic Keyboard untuk iPad Pro (M4)', category: 'Keyboard' },
+      'A2480': { name: 'Magic Keyboard untuk iPad Pro 12.9"', category: 'Keyboard' },
+      'A2261': { name: 'Magic Keyboard untuk iPad Pro 11" / iPad Air', category: 'Keyboard' }
+    };
+
+    const PANIC_PATTERNS = [
+      {
+        regex: /missing sensor.*mic1|mic1.*missing/i,
+        title: 'Sensor Mikrofon 1 Tidak Merespons (mic1)',
+        cause: 'Jalur sensor mikrofon pada fleksibel tombol power/volume atau papan logika terputus/korosi sehingga memicu Thermalmonitord melakukan restart.',
+        advice: 'Periksa riwayat terkena air atau benturan; umumnya membutuhkan perbaikan fleksibel tombol atas / mikrofon.'
+      },
+      {
+        regex: /missing sensor.*prs0|prs0.*missing/i,
+        title: 'Sensor Barometer / Tekanan Tidak Merespons (prs0)',
+        cause: 'Sensor tekanan udara (barometer) gagal melaporkan suhu/tekanan ke sistem dalam 3 menit (180 detik).',
+        advice: 'Sering berkaitan dengan fleksibel charging port atau korosi ringan di dalam unit.'
+      },
+      {
+        regex: /Userspace watchdog timeout.*Thermalmonitord/i,
+        title: 'Timeout Pengawas Suhu Sistem (Thermalmonitord)',
+        cause: 'Salah satu sensor suhu di dalam perangkat tidak mengirim data sehingga sistem menghentikan operasi demi keamanan termal.',
+        advice: 'Periksa baris "missing sensor(s)" di dalam panicString untuk melihat kode sensor spesifik yang bermasalah.'
+      },
+      {
+        regex: /Userspace watchdog timeout/i,
+        title: 'Userspace Watchdog Timeout (Layanan Sistem Macet)',
+        cause: 'Layanan inti iPadOS/iOS (seperti backboardd, SpringBoard, atau thermalmonitord) tidak merespons dalam batas waktu yang ditentukan.',
+        advice: 'Jika baru terjadi sekali, biasanya bug software sementara. Perbarui iPadOS/iOS ke versi terbaru.'
+      },
+      {
+        regex: /AOP PANIC/i,
+        title: 'Always-On Processor (AOP) Panic',
+        cause: 'Koprosesor yang mengatur sensor gerak, audio latar belakang, dan wake-up mengalami gangguan.',
+        advice: 'Lakukan Hard Restart dan perbarui OS. Jika berulang, periksa komponen sensor/audio.'
+      },
+      {
+        regex: /SEP Panic|SEP\/OS/i,
+        title: 'Secure Enclave Processor (SEP) Panic',
+        cause: 'Chip keamanan yang menangani Face ID, Touch ID, dan enkripsi kunci mengalami error.',
+        advice: 'Pastikan pembaruan sistem terpasang; jika Face ID/Touch ID bermasalah, kunjungi servis resmi.'
+      },
+      {
+        regex: /DCP PANIC|disp0/i,
+        title: 'Display Coprocessor (DCP) Panic',
+        cause: 'Subsistem pengendali layar mengalami gangguan sinkronisasi.',
+        advice: 'Perbarui OS atau periksa konektor layar bila pernah diservis.'
+      },
+      {
+        regex: /NAND|ans2|nvme/i,
+        title: 'Storage / NAND Controller Panic',
+        cause: 'Kontroler penyimpanan internal gagal membaca/menulis blok memori tepat waktu.',
+        advice: 'Segera cadangkan (backup) data penting ke iCloud atau komputer.'
+      },
+      {
+        regex: /I2C|SMC PANIC/i,
+        title: 'Jalur Komunikasi Daya / SMC Panic',
+        cause: 'Gangguan komunikasi jalur I2C atau manajemen daya (PMU/charging IC).',
+        advice: 'Gunakan kabel dan adaptor charger resmi bersertifikat MFi/Apple.'
+      }
+    ];
+
+    // =========================================================================
+    // 2. STATE GLOBAL APLIKASI
+    // =========================================================================
+    let loadedFiles = []; // Array of parsed file objects
+    let activeFileId = null;
+    let activeTab = 'overview';
+    let dictFilter = 'all';
+
+    // =========================================================================
+    // 3. UTILITAS UI, TEMA & HELPER
+    // =========================================================================
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      const isDark = html.classList.contains('dark');
+      showToast(`Tema ${isDark ? 'Gelap (Console)' : 'Terang'} diaktifkan.`);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const styleMap = {
+        success: 'bg-slate-900 dark:bg-slate-800 text-white border-emerald-500/40',
+        error: 'bg-rose-600 text-white border-rose-400',
+        info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styleMap[type] || styleMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function copyToClipboard(text, label = 'Teks') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} disalin ke clipboard!`, 'success');
+      } catch (e) {
+        showToast('Gagal menyalin teks.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function getBugTypeInfo(code) {
+      const strCode = String(code || '').trim();
+      const found = BUG_TYPE_CATALOG.find(item => item.code === strCode);
+      if (found) return found;
+      return {
+        code: strCode || '?',
+        filePattern: 'Apple Diagnostic Log',
+        title: `Log Diagnostik Kode ${strCode || 'Tidak Diketahui'}`,
+        category: 'normal',
+        severityLabel: 'Diagnostik Sistem',
+        desc: 'Catatan diagnostik internal sistem operasi Apple.',
+        action: 'Periksa detail metrik di tab Penjelajah Semua Data.'
+      };
+    }
+
+    function getSeverityBadgeClasses(category) {
+      switch (category) {
+        case 'critical':
+          return 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30';
+        case 'accessory':
+          return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+        case 'warning':
+          return 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30';
+        default:
+          return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+      }
+    }
+
+    function getNominalRamGb(dramSize) {
+      if (!dramSize || isNaN(dramSize)) return null;
+      const num = Number(dramSize);
+      if (num > 7.0 && num <= 8.0) return 8;
+      if (num > 5.2 && num <= 6.0) return 6;
+      if (num > 3.4 && num <= 4.0) return 4;
+      if (num > 2.5 && num <= 3.2) return 3;
+      if (num > 11.0 && num <= 12.0) return 12;
+      if (num > 14.5 && num <= 16.0) return 16;
+      return Math.ceil(num);
+    }
+
+    function formatIndonesianDate(dateObj) {
+      if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '-';
+      const months = [
+        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+      ];
+      return `${dateObj.getDate()} ${months[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
+    }
+
+    function parseAppleTimestamp(tsString) {
+      if (!tsString) return null;
+      const normalized = String(tsString).replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s*([+-]\d{4})$/, '$1T$2$3');
+      const d = new Date(normalized);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function extractShortDate(tsString, fileName) {
+      const d = parseAppleTimestamp(tsString);
+      if (d) {
+        return formatIndonesianDate(d);
+      }
+      const match = String(fileName || '').match(/(\d{4}-\d{2}-\d{2})/);
+      if (match) {
+        const parsed = new Date(match[1] + 'T00:00:00');
+        if (!isNaN(parsed.getTime())) return formatIndonesianDate(parsed);
+      }
+      return tsString || 'Tanggal tidak tercatat';
+    }
+
+    function calculateActivationDate(logTimestampStr, daysInField) {
+      if (!daysInField || isNaN(daysInField)) return null;
+      const baseDate = parseAppleTimestamp(logTimestampStr) || new Date();
+      const resultDate = new Date(baseDate.getTime());
+      resultDate.setDate(resultDate.getDate() - Number(daysInField));
+      return formatIndonesianDate(resultDate);
+    }
+
+    // =========================================================================
+    // 4. INTERAKSI INPUT (MULTI-FILE UPLOAD & COPY-PASTE)
+    // =========================================================================
+    const rawLogInput = document.getElementById('rawLogInput');
+    const charCounter = document.getElementById('charCounter');
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+
+    rawLogInput.addEventListener('input', () => {
+      charCounter.textContent = `${rawLogInput.value.length.toLocaleString('id-ID')} karakter`;
+    });
+
+    function switchInputMode(mode) {
+      const panelUpload = document.getElementById('panelUpload');
+      const panelPaste = document.getElementById('panelPaste');
+      const btnUpload = document.getElementById('btnModeUpload');
+      const btnPaste = document.getElementById('btnModePaste');
+
+      if (mode === 'upload') {
+        panelUpload.classList.remove('hidden');
+        panelPaste.classList.add('hidden');
+        btnUpload.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-blue-600 text-white shadow-sm flex items-center gap-1.5';
+        btnPaste.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5';
+      } else {
+        panelPaste.classList.remove('hidden');
+        panelUpload.classList.add('hidden');
+        btnPaste.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-blue-600 text-white shadow-sm flex items-center gap-1.5';
+        btnUpload.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5';
+      }
+    }
+
+    function triggerAddMoreFiles() {
+      fileInput.click();
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-blue-500', 'bg-blue-500/10');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-blue-500', 'bg-blue-500/10');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-blue-500', 'bg-blue-500/10');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        processBatchFiles(e.dataTransfer.files);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        processBatchFiles(e.target.files);
+        fileInput.value = '';
+      }
+    });
+
+    async function processBatchFiles(fileList) {
+      document.getElementById('errorAlert').classList.add('hidden');
+      const filesArr = Array.from(fileList);
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const file of filesArr) {
+        try {
+          const text = await readFileAsText(file);
+          const parsed = parseLogContent(text, file.name);
+          if (parsed) {
+            upsertLoadedFile(parsed);
+            successCount++;
+          } else {
+            failCount++;
+          }
+        } catch (err) {
+          failCount++;
+        }
+      }
+
+      if (successCount > 0) {
+        renderWorkspace();
+        showToast(`${successCount} file berhasil dimuat & dianalisis!`, 'success');
+      }
+      if (failCount > 0) {
+        showValidationError(`${failCount} file gagal dibaca karena formatnya bukan log diagnostik JSON/IPS yang valid.`);
+      }
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('File read error'));
+        reader.readAsText(file);
+      });
+    }
+
+    function handlePasteAction(mode) {
+      document.getElementById('errorAlert').classList.add('hidden');
+      const text = rawLogInput.value;
+      if (!text || !text.trim()) {
+        showValidationError('Kotak teks masih kosong. Silakan tempel isi file log terlebih dahulu.');
+        return;
+      }
+
+      const label = `Teks_Tempel_${loadedFiles.length + 1}.ips`;
+      const parsed = parseLogContent(text, label);
+      if (!parsed) {
+        showValidationError('Teks yang ditempel tidak dikenali sebagai log diagnostik Apple (.ips / JSON / NDJSON).');
+        return;
+      }
+
+      if (mode === 'replace') {
+        loadedFiles = [parsed];
+        activeFileId = parsed.id;
+      } else {
+        upsertLoadedFile(parsed);
+      }
+
+      renderWorkspace();
+      showToast(mode === 'replace' ? 'Teks berhasil dianalisis!' : 'Teks ditambahkan ke daftar file!', 'success');
+    }
+
+    function clearTextarea() {
+      rawLogInput.value = '';
+      charCounter.textContent = '0 karakter';
+    }
+
+    function upsertLoadedFile(parsedObj) {
+      // Hindari duplikasi nama file yang sama persis; perbarui jika sudah ada
+      const existingIdx = loadedFiles.findIndex(f => f.fileName === parsedObj.fileName && f.header?.incident_id === parsedObj.header?.incident_id);
+      if (existingIdx !== -1) {
+        loadedFiles[existingIdx] = parsedObj;
+      } else {
+        loadedFiles.push(parsedObj);
+      }
+      activeFileId = parsedObj.id;
+    }
+
+    function selectActiveFile(id) {
+      activeFileId = id;
+      renderWorkspace(false);
+    }
+
+    function removeLoadedFile(id) {
+      loadedFiles = loadedFiles.filter(f => f.id !== id);
+      if (loadedFiles.length === 0) {
+        activeFileId = null;
+        document.getElementById('workspaceSection').classList.add('hidden');
+        document.getElementById('emptyStateSection').classList.remove('hidden');
+        showToast('Semua file telah dihapus.');
+        return;
+      }
+      if (activeFileId === id) {
+        activeFileId = loadedFiles[loadedFiles.length - 1].id;
+      }
+      renderWorkspace(false);
+      showToast('File dihapus dari daftar.');
+    }
+
+    function clearAllFiles() {
+      loadedFiles = [];
+      activeFileId = null;
+      document.getElementById('workspaceSection').classList.add('hidden');
+      document.getElementById('emptyStateSection').classList.remove('hidden');
+      document.getElementById('errorAlert').classList.add('hidden');
+      showToast('Daftar file dibersihkan.');
+    }
+
+    function showValidationError(msg) {
+      const box = document.getElementById('errorAlert');
+      document.getElementById('errorAlertMessage').textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 5. MESIN PARSER MULTI-FORMAT (NDJSON, JSON TUNGGAL, PANIC-FULL)
+    // =========================================================================
+    function extractJsonObjects(rawText) {
+      const objects = [];
+      const lines = rawText.split(/\r?\n/);
+
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (!trimmed) continue;
+        const firstBrace = trimmed.indexOf('{');
+        const lastBrace = trimmed.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+          try {
+            const parsed = JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+            if (parsed && typeof parsed === 'object') {
+              objects.push(parsed);
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (objects.length === 0) {
+        const firstBrace = rawText.indexOf('{');
+        const lastBrace = rawText.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+          try {
+            const single = JSON.parse(rawText.slice(firstBrace, lastBrace + 1));
+            if (single && typeof single === 'object') {
+              objects.push(single);
+            }
+          } catch (e) {}
+        }
+      }
+
+      return objects;
+    }
+
+    function parseLogContent(rawText, fileName) {
+      const trimmed = rawText.trim();
+      if (!trimmed) return null;
+
+      const records = extractJsonObjects(trimmed);
+
+      // Tangani jika file berupa panic-full dengan header JSON baris-1 + teks mentah di bawahnya
+      let rawPanicText = '';
+      if (records.length === 1 && trimmed.indexOf('\n') !== -1) {
+        const firstNewline = trimmed.indexOf('\n');
+        const remainder = trimmed.slice(firstNewline + 1).trim();
+        if (remainder && !remainder.startsWith('{')) {
+          rawPanicText = remainder;
+        }
+      }
+
+      if (records.length === 0 && !/panic\s*\(/i.test(trimmed)) {
+        return null;
+      }
+
+      const data = {
+        id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        fileName: fileName || 'Log_Apple.ips',
+        rawText: trimmed,
+        rawPanicText,
+        totalRecords: records.length || 1,
+        header: null,
+        metadata: null,
+        batteryEntries: [],
+        mdmEntries: [],
+        deviceStateHistograms: [],
+        logWritingEntries: [],
+        accessoryCrash: null,
+        accessoryHealth: [],
+        accessoryPlatform: [],
+        accessoryTemp: [],
+        accessoryFirmwares: [],
+        panicPayload: null,
+        jetsamPayload: null,
+        appCrashPayload: null,
+        allMetrics: []
+      };
+
+      records.forEach((rec, idx) => {
+        if (!data.header && (rec.bug_type || rec.os_version || rec.incident_id || rec.timestamp)) {
+          data.header = rec;
+        }
+
+        if (rec._marker === '<metadata>' || rec.deviceCapacity || rec.dramSize || rec.productSku) {
+          data.metadata = { ...(data.metadata || {}), ...rec };
+        }
+
+        // Deteksi AccessoryCrash (305)
+        if (rec.bug_type === '305' || rec.crashlogs || rec.accessory_machine_config) {
+          data.accessoryCrash = { ...(data.accessoryCrash || {}), ...rec };
+        }
+
+        // Deteksi Kernel Panic (210 / 110 / panicString)
+        if (rec.bug_type === '210' || rec.bug_type === '110' || rec.panicString) {
+          data.panicPayload = { ...(data.panicPayload || {}), ...rec };
+        }
+
+        // Deteksi JetsamEvent (298 / processes)
+        if (rec.bug_type === '298' || Array.isArray(rec.processes)) {
+          data.jetsamPayload = { ...(data.jetsamPayload || {}), ...rec };
+        }
+
+        // Deteksi App Crash / ExcResource (308 / 309 / 109 / exception / procName)
+        if (['308', '309', '109', '202'].includes(String(rec.bug_type)) || rec.exception || rec.termination || rec.procName) {
+          data.appCrashPayload = { ...(data.appCrashPayload || {}), ...rec };
+        }
+
+        // Ekstrak entri metrik CoreAnalytics (NDJSON)
+        if (rec.name && rec.message) {
+          data.allMetrics.push({ index: idx + 1, ...rec });
+          const m = rec.message;
+
+          if (rec.name === 'BatteryConfigValueHistogramFinal_V2' || m.last_value_MaximumCapacityPercent !== undefined || m.last_value_CycleCount !== undefined) {
+            data.batteryEntries.push(m);
+          }
+          if (rec.name === 'MDM_EnrollmentType' || m.isSharediPad !== undefined) {
+            data.mdmEntries.push(m);
+          }
+          if (rec.name === 'RawDeviceStateHistogram') {
+            data.deviceStateHistograms.push(m);
+          }
+          if (rec.name === 'LogWritingUsage') {
+            data.logWritingEntries.push(m);
+          }
+          if (rec.name === 'healthV3Metric_v4' || (m.amn && m.cycle_count !== undefined)) {
+            data.accessoryHealth.push(m);
+          }
+          if (rec.name === 'st_platform_daily_v11') {
+            data.accessoryPlatform.push(m);
+          }
+          if (rec.name === 'temperature_daily_v4') {
+            data.accessoryTemp.push(m);
+          }
+          if (rec.name === 'com_apple_aud_uarp_ActiveFirmware__mfi_firmware') {
+            data.accessoryFirmwares.push(m);
+          }
+        } else if (rec._marker !== '<end-of-file>') {
+          data.allMetrics.push({
+            index: idx + 1,
+            name: rec._marker === '<metadata>' ? 'DeviceMetadata (<metadata>)' : `SystemPayload (bug_type: ${rec.bug_type || 'unknown'})`,
+            message: rec
+          });
+        }
+      });
+
+      // Jika panicString berada di luar JSON (rawPanicText)
+      if (rawPanicText && !data.panicPayload) {
+        data.panicPayload = { panicString: rawPanicText };
+      } else if (rawPanicText && data.panicPayload && !data.panicPayload.panicString) {
+        data.panicPayload.panicString = rawPanicText;
+      }
+
+      // Tentukan kode bug_type utama
+      let mainBugType = data.header?.bug_type ? String(data.header.bug_type) : '';
+      if (!mainBugType) {
+        if (data.accessoryCrash) mainBugType = '305';
+        else if (data.panicPayload) mainBugType = '210';
+        else if (data.jetsamPayload) mainBugType = '298';
+        else if (data.appCrashPayload) mainBugType = '309';
+        else mainBugType = '211';
+      }
+      data.bugType = mainBugType;
+      data.bugInfo = getBugTypeInfo(mainBugType);
+      data.shortDate = extractShortDate(data.header?.timestamp || data.metadata?.startTimestamp, fileName);
+      data.primaryBattery = data.batteryEntries.find(e => e.BatteryPackID === 0) || data.batteryEntries[0] || null;
+      data.profile = detectDeviceProfile(data);
+
+      return data;
+    }
+
+    function detectDeviceProfile(data) {
+      const h = data.header || {};
+      const m = data.metadata || {};
+      const bat = data.primaryBattery;
+      const evidence = [];
+
+      const isAccessoryCrashOnly = data.bugType === '305' && !bat && !m.deviceCapacity;
+      const hasSharediPadFlag = data.mdmEntries.some(entry => entry.isSharediPad !== undefined);
+      const rawTextLower = data.rawText.toLowerCase();
+      const mentionsIpadExplicitly = hasSharediPadFlag || rawTextLower.includes('"ipad"') || data.fileName.toLowerCase().includes('ipad');
+
+      const designMah = bat?.last_value_MaximumFCC || bat?.last_value_MaximumQmax || null;
+      const isIpadBatteryCapacity = designMah !== null && Number(designMah) > 5500;
+      const isIphoneBatteryCapacity = designMah !== null && Number(designMah) >= 1500 && Number(designMah) <= 5500;
+
+      const hasUnknownBaseband = m.basebandChipset === '<unknown>' || m.basebandChipset === undefined || m.basebandChipset === null;
+      const hasActiveBaseband = m.basebandChipset && m.basebandChipset !== '<unknown>';
+      const hasActiveCellularHistogram = data.deviceStateHistograms.some(item => item.onCell !== null && item.onCell !== undefined);
+      const hasNullCellularHistogram = data.deviceStateHistograms.length > 0 && !hasActiveCellularHistogram;
+
+      const ramGb = getNominalRamGb(m.dramSize);
+      const wifiChip = m.WiFiChipset ? String(m.WiFiChipset) : null;
+      const productModel = data.panicPayload?.product || data.jetsamPayload?.product || data.appCrashPayload?.hardwareModel || '';
+
+      let deviceType = 'iPad / iPhone';
+      let translatedOs = h.os_version || 'iOS / iPadOS';
+      let modelSeriesEstimate = '';
+
+      if (isAccessoryCrashOnly) {
+        const accCode = data.accessoryCrash?.accessory_machine_config || 'Aksesori';
+        const accName = ACCESSORY_MODELS[accCode]?.name || 'Aksesori Audio Apple';
+        deviceType = `Aksesori Apple (${accCode})`;
+        translatedOs = `Host: ${(h.os_version || 'iPadOS / iOS').replace(/^iPhone OS/i, 'iPadOS / iOS')} • Firmware: ${data.accessoryCrash?.accessory_os_version?.trim() || '-'}`;
+        modelSeriesEstimate = accName;
+
+        evidence.push({ title: `Kode Aksesori: ${accCode}`, detail: accName, tag: 'Hardware' });
+        evidence.push({ title: `OS Aksesori: ${data.accessoryCrash?.accessory_os_version?.trim() || '-'}`, detail: `Panic: ${data.accessoryCrash?.crashlogs?.[0]?.crashlog?.panic || 'Fault'}`, tag: 'RTKitOS' });
+        if (h.os_version) {
+          evidence.push({ title: 'Perangkat Host Pencatat', detail: `Log dikirim oleh ${h.os_version}`, tag: 'Host' });
+        }
+      } else if (productModel.toLowerCase().startsWith('ipad') || mentionsIpadExplicitly || isIpadBatteryCapacity || (hasUnknownBaseband && m.deviceCapacity)) {
+        const isCellular = hasActiveBaseband || hasActiveCellularHistogram || m.isDualSim === true;
+        deviceType = `iPad (${isCellular ? 'Wi-Fi + Cellular' : 'Wi-Fi Only'})`;
+        translatedOs = (h.os_version || 'iPadOS').replace(/^iPhone OS/i, 'iPadOS');
+
+        if (productModel) {
+          modelSeriesEstimate = `Identifier Model: ${productModel}`;
+        } else if (designMah) {
+          if (designMah > 9800) modelSeriesEstimate = `Estimasi: iPad Pro 12.9" / 13" (${ramGb ? `RAM ${ramGb} GB` : 'Layar Besar'})`;
+          else if (designMah >= 7200) modelSeriesEstimate = `Estimasi: iPad Air / iPad Pro 11" (${ramGb ? `RAM ${ramGb} GB` : '~8.000 mAh'})`;
+          else modelSeriesEstimate = `Estimasi: iPad / iPad mini (${ramGb ? `RAM ${ramGb} GB` : ''})`;
+        } else if (ramGb) {
+          modelSeriesEstimate = `RAM ${ramGb} GB • Storage ${m.deviceCapacity || '-'} GB`;
+        }
+
+        if (designMah) {
+          evidence.push({
+            title: `Kapasitas Baterai ${Number(designMah).toLocaleString('id-ID')} mAh`,
+            detail: 'Kapasitas >5.500 mAh adalah ciri khas iPad (baterai iPhone maksimal ~5.000 mAh).',
+            tag: 'MaximumFCC'
+          });
+        }
+        if (!isCellular) {
+          evidence.push({
+            title: 'Tanpa Modem Seluler (Wi-Fi Only)',
+            detail: `basebandChipset: "<unknown>"${hasNullCellularHistogram ? ' & onCell: null' : ''}, khas iPad Wi-Fi.`,
+            tag: 'No Baseband'
+          });
+        } else {
+          evidence.push({
+            title: 'Modem Seluler Aktif',
+            detail: 'Terdeteksi jaringan seluler pada perangkat iPad Cellular.',
+            tag: 'Cellular'
+          });
+        }
+        if (hasSharediPadFlag) {
+          evidence.push({
+            title: 'Flag Khusus iPadOS',
+            detail: 'Terdapat parameter "isSharediPad" yang hanya ada di sistem iPadOS.',
+            tag: 'iPadOS'
+          });
+        }
+        if (ramGb || wifiChip) {
+          evidence.push({
+            title: `RAM ${ramGb || '-'} GB${wifiChip ? ` • Wi-Fi ${wifiChip}` : ''}`,
+            detail: wifiChip && WIFI_CHIPSETS[wifiChip] ? WIFI_CHIPSETS[wifiChip] : 'Apple Silicon Hardware',
+            tag: 'Hardware'
+          });
+        }
+      } else if (productModel.toLowerCase().startsWith('iphone') || isIphoneBatteryCapacity || hasActiveBaseband) {
+        deviceType = 'iPhone';
+        translatedOs = (h.os_version || 'iOS').replace(/^iPhone OS/i, 'iOS');
+        modelSeriesEstimate = productModel ? `Identifier Model: ${productModel}` : `Perangkat iPhone${ramGb ? ` • RAM ${ramGb} GB` : ''}`;
+
+        if (designMah) {
+          evidence.push({ title: `Kapasitas Baterai ${Number(designMah).toLocaleString('id-ID')} mAh`, detail: 'Rentang kapasitas desain baterai iPhone (1.500–5.500 mAh).', tag: 'MaximumFCC' });
+        }
+        if (hasActiveBaseband) {
+          evidence.push({ title: `Modem Seluler (${m.basebandChipset})`, detail: 'Chipset modem seluler aktif khas iPhone.', tag: 'Baseband' });
+        }
+        if (ramGb) {
+          evidence.push({ title: `RAM ${ramGb} GB`, detail: `dramSize: ${m.dramSize} GB`, tag: 'Hardware' });
+        }
+      } else {
+        deviceType = 'iPad / iPhone (Log Parsial)';
+        translatedOs = h.os_version || 'iOS / iPadOS';
+        modelSeriesEstimate = 'File ini tidak memuat metrik baterai untuk memastikan model spesifik.';
+        evidence.push({ title: 'Header OS Standar Apple', detail: 'Apple menulis "iPhone OS" untuk iOS maupun iPadOS.', tag: 'Header' });
+        if (hasUnknownBaseband) {
+          evidence.push({ title: 'Baseband Tidak Terdeteksi', detail: 'Umum pada iPad Wi-Fi Only.', tag: 'Metadata' });
+        }
+      }
+
+      return {
+        deviceType,
+        translatedOs,
+        modelSeriesEstimate,
+        isIpad: deviceType.startsWith('iPad'),
+        isIphone: deviceType === 'iPhone',
+        isAccessoryOnly: isAccessoryCrashOnly,
+        evidence
+      };
+    }
+
+    // =========================================================================
+    // 6. RENDER WORKSPACE & MULTI-FILE BATCH OVERVIEW
+    // =========================================================================
+    function renderWorkspace(autoSelectBestTab = true) {
+      if (loadedFiles.length === 0) return;
+
+      document.getElementById('emptyStateSection').classList.add('hidden');
+      const ws = document.getElementById('workspaceSection');
+      ws.classList.remove('hidden');
+
+      renderBatchSwitcher();
+      renderBatchOverview();
+
+      const activeFile = loadedFiles.find(f => f.id === activeFileId) || loadedFiles[0];
+      activeFileId = activeFile.id;
+
+      renderActiveFileBanner(activeFile);
+      renderOverviewPanel(activeFile);
+      renderBatteryPanel(activeFile);
+      renderAccessoriesPanel(activeFile);
+      renderCrashPanel(activeFile);
+      renderDictionaryPanel();
+      renderExplorerPanel();
+
+      if (autoSelectBestTab) {
+        if (['305', '210', '110', '298', '308', '309', '109', '115'].includes(activeFile.bugType)) {
+          switchTab('crash');
+        } else if (activeFile.primaryBattery) {
+          switchTab('battery');
+        } else {
+          switchTab('overview');
+        }
+      } else {
+        switchTab(activeTab);
+      }
+    }
+
+    function renderBatchSwitcher() {
+      document.getElementById('loadedFilesCount').textContent = loadedFiles.length;
+      const listEl = document.getElementById('batchFileList');
+
+      listEl.innerHTML = loadedFiles.map(file => {
+        const isActive = file.id === activeFileId;
+        const badgeClass = getSeverityBadgeClasses(file.bugInfo.category);
+        const activeBorder = isActive
+          ? 'border-blue-600 ring-2 ring-blue-500/25 bg-blue-500/5'
+          : 'border-slate-200 dark:border-console-border bg-slate-50 dark:bg-console-card hover:border-slate-400 dark:hover:border-slate-500';
+
+        return `
+          <div onclick="selectActiveFile('${file.id}')" class="cursor-pointer min-w-[240px] max-w-[290px] shrink-0 rounded-xl border p-3.5 transition-all flex flex-col justify-between gap-2.5 ${activeBorder}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="font-mono text-xs font-bold truncate" title="${escapeHtml(file.fileName)}">${escapeHtml(file.fileName)}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(file.shortDate)}</p>
+              </div>
+              <button
+                type="button"
+                onclick="event.stopPropagation(); removeLoadedFile('${file.id}')"
+                title="Hapus file ini"
+                class="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-500/10 transition-colors shrink-0"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60 dark:border-console-border">
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${badgeClass}">
+                ${escapeHtml(file.bugType)} &bull; ${escapeHtml(file.bugInfo.severityLabel)}
+              </span>
+              ${file.primaryBattery ? `<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">BH ${file.primaryBattery.last_value_MaximumCapacityPercent}%</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderBatchOverview() {
+      const panel = document.getElementById('batchOverviewPanel');
+      if (loadedFiles.length < 2) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const total = loadedFiles.length;
+      const normalCount = loadedFiles.filter(f => f.bugInfo.category === 'normal').length;
+      const warningCount = loadedFiles.filter(f => f.bugInfo.category === 'warning').length;
+      const crashCount = loadedFiles.filter(f => f.bugInfo.category === 'accessory' || f.bugInfo.category === 'critical').length;
+
+      document.getElementById('batchStatsGrid').innerHTML = `
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Total File Dianalisis</p>
+          <p class="text-2xl font-bold mt-1">${total} <span class="text-xs font-normal text-slate-400">file</span></p>
+        </div>
+        <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+          <p class="text-xs text-emerald-700 dark:text-emerald-300">Log Normal / Telemetri</p>
+          <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">${normalCount}</p>
+        </div>
+        <div class="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+          <p class="text-xs text-purple-700 dark:text-purple-300">Peringatan (Memori/Suhu)</p>
+          <p class="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1">${warningCount}</p>
+        </div>
+        <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20">
+          <p class="text-xs text-rose-700 dark:text-rose-300">Crash / Panic Terdeteksi</p>
+          <p class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">${crashCount}</p>
+        </div>
+      `;
+
+      // Rekap Crash & Peringatan
+      const alertFiles = loadedFiles.filter(f => f.bugInfo.category !== 'normal');
+      const recapBox = document.getElementById('batchCrashRecapBox');
+      if (alertFiles.length > 0) {
+        recapBox.classList.remove('hidden');
+        recapBox.innerHTML = `
+          <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Rekap File Crash & Peringatan (${alertFiles.length})</h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${alertFiles.map(f => `
+              <div onclick="selectActiveFile('${f.id}'); switchTab('crash');" class="cursor-pointer p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border hover:border-rose-500/50 flex items-center justify-between gap-3 transition-all">
+                <div class="min-w-0">
+                  <p class="font-mono text-xs font-bold truncate">${escapeHtml(f.fileName)}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(f.bugInfo.title)}</p>
+                </div>
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border shrink-0 ${getSeverityBadgeClasses(f.bugInfo.category)}">
+                  Buka Diagnosa &rarr;
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        recapBox.classList.add('hidden');
+      }
+
+      // Perbandingan Tren Baterai Antar-Tanggal
+      const batteryFiles = loadedFiles
+        .filter(f => f.primaryBattery)
+        .sort((a, b) => (a.primaryBattery.last_value_CycleCount || 0) - (b.primaryBattery.last_value_CycleCount || 0));
+
+      const trendBox = document.getElementById('batchBatteryTrendBox');
+      if (batteryFiles.length >= 2) {
+        trendBox.classList.remove('hidden');
+        trendBox.innerHTML = `
+          <h4 class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Perbandingan Tren Baterai Antar-Tanggal (${batteryFiles.length} Log Harian)</h4>
+          <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-console-border">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 dark:bg-console-card text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-console-border">
+                <tr>
+                  <th class="py-2.5 px-3.5 font-semibold">Tanggal Log</th>
+                  <th class="py-2.5 px-3.5 font-semibold">Cycle Count</th>
+                  <th class="py-2.5 px-3.5 font-semibold">BH Resmi</th>
+                  <th class="py-2.5 px-3.5 font-semibold">BH Mentah</th>
+                  <th class="py-2.5 px-3.5 font-semibold">Kapasitas Aktual</th>
+                  <th class="py-2.5 px-3.5 font-semibold">Suhu Rata-rata</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-console-border">
+                ${batteryFiles.map(f => {
+                  const b = f.primaryBattery;
+                  return `
+                    <tr onclick="selectActiveFile('${f.id}'); switchTab('battery');" class="cursor-pointer hover:bg-blue-500/5 transition-colors">
+                      <td class="py-2.5 px-3.5 font-medium">${escapeHtml(f.shortDate)}</td>
+                      <td class="py-2.5 px-3.5 font-mono font-bold">${b.last_value_CycleCount ?? '-'}</td>
+                      <td class="py-2.5 px-3.5 font-bold text-emerald-600 dark:text-emerald-400">${b.last_value_MaximumCapacityPercent ?? '-'}%</td>
+                      <td class="py-2.5 px-3.5 font-semibold text-blue-600 dark:text-blue-400">${b.last_value_BatteryHealthMetric ?? '-'}%</td>
+                      <td class="py-2.5 px-3.5 font-mono">${b.last_value_AppleRawMaxCapacity ? `${Number(b.last_value_AppleRawMaxCapacity).toLocaleString('id-ID')} mAh` : '-'}</td>
+                      <td class="py-2.5 px-3.5">${b.last_value_AverageTemperature !== undefined ? `${b.last_value_AverageTemperature} &deg;C` : '-'}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        trendBox.classList.add('hidden');
+      }
+    }
+
+    function renderActiveFileBanner(file) {
+      const p = file.profile;
+      const iconBox = document.getElementById('deviceBigIcon');
+      if (p.isIpad) {
+        iconBox.innerHTML = `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2.5" /><line x1="12" y1="18" x2="12.01" y2="18" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+      } else if (p.isIphone) {
+        iconBox.innerHTML = `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" /><line x1="12" y1="18" x2="12.01" y2="18" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+      } else {
+        iconBox.innerHTML = `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>`;
+      }
+
+      const sevPill = document.getElementById('severityPill');
+      sevPill.className = `text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md border ${getSeverityBadgeClasses(file.bugInfo.category)}`;
+      sevPill.textContent = file.bugInfo.severityLabel;
+
+      document.getElementById('bugTypePill').textContent = `bug_type: ${file.bugType} (${file.bugInfo.title})`;
+      document.getElementById('detectedDeviceTitle').textContent = p.deviceType;
+      document.getElementById('detectedDeviceSubtitle').textContent = `${p.translatedOs}${p.modelSeriesEstimate ? ` • ${p.modelSeriesEstimate}` : ''}`;
+      document.getElementById('activeFileNameLabel').textContent = file.fileName;
+      document.getElementById('headerTimestampDisplay').textContent = file.header?.timestamp || file.metadata?.startTimestamp || file.shortDate;
+      document.getElementById('headerRecordCountDisplay').textContent = `${file.totalRecords} baris entri • ${file.bugInfo.desc.slice(0, 75)}...`;
+
+      document.getElementById('detectionEvidenceList').innerHTML = p.evidence.map(ev => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/80 dark:border-console-border flex flex-col justify-between gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold">${escapeHtml(ev.title)}</span>
+            <span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 shrink-0">${escapeHtml(ev.tag)}</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">${escapeHtml(ev.detail)}</p>
+        </div>
+      `).join('');
+
+      // Update Tab Badges
+      const badgeBat = document.getElementById('badgeBatteryPct');
+      if (file.primaryBattery && file.primaryBattery.last_value_MaximumCapacityPercent !== undefined) {
+        badgeBat.textContent = `${file.primaryBattery.last_value_MaximumCapacityPercent}%`;
+        badgeBat.classList.remove('hidden');
+      } else {
+        badgeBat.classList.add('hidden');
+      }
+
+      const accModels = collectUniqueAccessories(file);
+      const badgeAcc = document.getElementById('badgeAccessoryCount');
+      if (accModels.length > 0 || file.accessoryCrash) {
+        badgeAcc.textContent = accModels.length || 1;
+        badgeAcc.classList.remove('hidden');
+      } else {
+        badgeAcc.classList.add('hidden');
+      }
+
+      const badgeCrash = document.getElementById('badgeCrashAlert');
+      if (file.bugInfo.category !== 'normal' || file.logWritingEntries.some(l => l.bug_type && l.bug_type !== '211')) {
+        badgeCrash.classList.remove('hidden');
+      } else {
+        badgeCrash.classList.add('hidden');
+      }
+
+      document.getElementById('badgeTotalRows').textContent = file.allMetrics.length;
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-blue-600 text-white shadow-sm flex items-center gap-2';
+        } else {
+          btn.className = 'nav-tab px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-console-card flex items-center gap-2';
+        }
+      });
+
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`panel-${tabName}`).classList.remove('hidden');
+    }
+
+    function switchDashboardOnlyDictionary() {
+      document.getElementById('emptyStateSection').classList.add('hidden');
+      document.getElementById('workspaceSection').classList.remove('hidden');
+      document.getElementById('batchSwitcherCard').classList.add('hidden');
+      document.getElementById('batchOverviewPanel').classList.add('hidden');
+      document.getElementById('activeDeviceBanner').classList.add('hidden');
+      renderDictionaryPanel();
+      switchTab('dictionary');
+    }
+
+    // =========================================================================
+    // 7. PANEL 1: RINGKASAN & PERANGKAT
+    // =========================================================================
+    function renderOverviewPanel(file) {
+      document.getElementById('batchSwitcherCard').classList.remove('hidden');
+      document.getElementById('activeDeviceBanner').classList.remove('hidden');
+
+      const container = document.getElementById('panel-overview');
+      const h = file.header || {};
+      const m = file.metadata || {};
+      const p = file.profile;
+
+      const isJailbroken = h.roots_installed && Number(h.roots_installed) > 0;
+      const topCats = [m.TopCategory1, m.TopCategory2, m.TopCategory3].filter(Boolean);
+      const skuClean = (m.productSku || '').trim().toUpperCase();
+      const skuCountry = skuClean ? (SKU_COUNTRIES[skuClean] || 'Wilayah Internasional') : '';
+      const ramNominal = getNominalRamGb(m.dramSize);
+
+      // Ringkasan LogWritingUsage (jika ada di log 211)
+      let logWritingHtml = '';
+      if (file.logWritingEntries.length > 0) {
+        logWritingHtml = `
+          <div class="md:col-span-2 lg:col-span-3 bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold">Catatan Log Sistem yang Dibuat pada Hari Ini (<code class="font-mono text-blue-600 dark:text-blue-400">LogWritingUsage</code>)</h4>
+              <span class="text-xs text-slate-500 dark:text-slate-400">Klik kode untuk melihat artinya</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${file.logWritingEntries.map(lw => {
+                const info = getBugTypeInfo(lw.bug_type);
+                const cls = getSeverityBadgeClasses(info.category);
+                return `
+                  <button type="button" onclick="jumpToBugType('${escapeHtml(lw.bug_type)}')" class="text-xs px-3 py-1.5 rounded-xl border font-medium flex items-center gap-2 hover:opacity-80 transition-opacity ${cls}">
+                    <span class="font-mono font-bold">bug_type ${escapeHtml(lw.bug_type)}</span>
+                    <span>(${lw.Count}x)</span>
+                    <span class="opacity-80">&bull; ${escapeHtml(info.severityLabel)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Identitas Perangkat -->
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 shadow-sm space-y-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Identitas Perangkat & OS</span>
+            <div class="space-y-3 text-sm">
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Tipe Perangkat</p>
+                <p class="font-bold mt-0.5">${escapeHtml(p.deviceType)}</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Sistem Operasi</p>
+                <p class="font-semibold mt-0.5">${escapeHtml(p.translatedOs)}</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Incident ID</p>
+                <p class="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-all">${escapeHtml(h.incident_id || '-')}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spesifikasi Hardware -->
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 shadow-sm space-y-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Spesifikasi Perangkat Keras</span>
+            <div class="space-y-3 text-sm">
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Penyimpanan (Storage)</p>
+                <p class="font-semibold mt-0.5">${m.deviceCapacity ? `${m.deviceCapacity} GB` : 'Tidak tercatat di log ini'}</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Memori (RAM)</p>
+                <p class="font-semibold mt-0.5">${ramNominal ? `${ramNominal} GB <span class="text-xs font-normal text-slate-400">(${m.dramSize} GB terbaca)</span>` : 'Tidak tercatat di log ini'}</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kode Region / SKU</p>
+                <p class="font-semibold mt-0.5">${skuClean ? `${escapeHtml(skuClean)} &mdash; <span class="font-normal text-slate-400">${escapeHtml(skuCountry)}</span>` : 'Tidak tercatat di log ini'}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Keamanan & Lokasi -->
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 shadow-sm space-y-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Integritas & Wilayah</span>
+            <div class="space-y-3 text-sm">
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Status Integritas (roots_installed)</p>
+                <div class="mt-1">
+                  ${isJailbroken
+                    ? `<span class="inline-flex text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400">Terdeteksi Jailbreak / Modifikasi (${h.roots_installed})</span>`
+                    : `<span class="inline-flex text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Original / Non-Jailbreak (0)</span>`
+                  }
+                </div>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Wilayah & Bahasa</p>
+                <p class="font-medium mt-0.5">${escapeHtml([m.market, m.currentCountry].filter(Boolean).join(', ') || '-')} ${m._preferredUserInterfaceLanguage ? `(${escapeHtml(m._preferredUserInterfaceLanguage)})` : ''}</p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kategori Aplikasi Teratas</p>
+                <div class="flex flex-wrap gap-1.5 mt-1">
+                  ${topCats.length > 0
+                    ? topCats.map((c, i) => `<span class="text-xs bg-slate-100 dark:bg-console-card px-2.5 py-0.5 rounded-md font-medium">#${i + 1} ${escapeHtml(c)}</span>`).join('')
+                    : '<span class="text-xs text-slate-400">Tidak tercatat</span>'
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${logWritingHtml}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. PANEL 2: KESEHATAN BATERAI
+    // =========================================================================
+    function renderBatteryPanel(file) {
+      const container = document.getElementById('panel-battery');
+      const bat = file.primaryBattery;
+
+      if (!bat) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-8 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 mx-auto flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="text-base font-bold">Data Kesehatan Baterai Tidak Tersedia di File Ini</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
+              File <code class="font-mono">${escapeHtml(file.fileName)}</code> tidak memuat metrik baterai harian (<code class="font-mono">BatteryConfigValueHistogramFinal_V2</code>).
+              Untuk mengecek Battery Health & Cycle Count iPad/iPhone, pilih file harian <strong>Analytics-YYYY-MM-DD-0900xx.ips.ca.synced</strong> (bukan file <code class="font-mono">session</code> atau <code class="font-mono">AccessoryCrash</code>).
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const bhOfficial = bat.last_value_MaximumCapacityPercent ?? '-';
+      const bhRaw = bat.last_value_BatteryHealthMetric ?? '-';
+      const cycles = bat.last_value_CycleCount ?? '-';
+      const isOriginal = bat.last_value_OriginalBattery === 1 && bat.last_value_BatterySerialChanged === false;
+      const rawMaxMah = bat.last_value_AppleRawMaxCapacity;
+      const nominalMah = bat.last_value_NominalChargeCapacity;
+      const factoryMaxMah = bat.last_value_MaximumFCC;
+      const maxQmaxMah = bat.last_value_MaximumQmax;
+      const avgTemp = bat.last_value_AverageTemperature;
+      const minVolt = bat.last_value_MinimumPackVoltage;
+      const maxVolt = bat.last_value_MaximumPackVoltage;
+      const opTimeHours = bat.last_value_TotalOperatingTime;
+
+      const pctNum = typeof bhOfficial === 'number' ? Math.min(100, Math.max(0, bhOfficial)) : 0;
+      const strokeColor = pctNum >= 85 ? '#10B981' : pctNum >= 80 ? '#F59E0B' : '#EF4444';
+      const statusText = pctNum >= 85 ? 'Kondisi Sangat Sehat (Optimal)' : pctNum >= 80 ? 'Kondisi Normal (Penurunan Wajar)' : 'Disarankan Penggantian Baterai';
+
+      const radius = 44;
+      const circumference = 2 * Math.PI * radius;
+      const dashOffset = circumference - (pctNum / 100) * circumference;
+
+      const milestones = [];
+      for (let i = 0; i <= 5; i++) {
+        const cyc = bat[`milestone_cycle_count_at_capacity_${i}`];
+        const days = bat[`milestone_time_in_field_timestamp_days_${i}`];
+        if (cyc && cyc > 0) {
+          milestones.push({ stage: i + 1, cycles: cyc, days: days || 0 });
+        }
+      }
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Gauge Melingkar & Status Keaslian -->
+          <div class="lg:col-span-2 bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row items-center gap-6">
+            <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+              <svg class="w-32 h-32 -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="${radius}" stroke="currentColor" stroke-width="9" fill="transparent" class="text-slate-200 dark:text-console-card" />
+                <circle cx="50" cy="50" r="${radius}" stroke="${strokeColor}" stroke-width="9" stroke-linecap="round" fill="transparent"
+                  stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-2xl font-extrabold">${bhOfficial}%</span>
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">BH Resmi</span>
+              </div>
+            </div>
+
+            <div class="flex-1 space-y-4 w-full">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Kesehatan Baterai (${escapeHtml(file.profile.deviceType)})</span>
+                  <h3 class="text-lg font-bold mt-0.5">${statusText}</h3>
+                </div>
+                ${isOriginal
+                  ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">Original Pabrik</span>`
+                  : `<span class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">Non-Original / Pernah Diganti</span>`
+                }
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">BH Resmi Sistem</p>
+                  <p class="text-xl font-bold mt-0.5">${bhOfficial}%</p>
+                  <p class="text-[10px] font-mono text-slate-400">MaximumCapacityPercent</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">BH Mentah (Unrounded)</p>
+                  <p class="text-xl font-bold text-blue-600 dark:text-blue-400 mt-0.5">${bhRaw}%</p>
+                  <p class="text-[10px] font-mono text-slate-400">BatteryHealthMetric</p>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border col-span-2 sm:col-span-1">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Total Waktu Aktif</p>
+                  <p class="text-xl font-bold mt-0.5">${opTimeHours ? `${Number(opTimeHours).toLocaleString('id-ID')} jam` : '-'}</p>
+                  <p class="text-[10px] font-mono text-slate-400">TotalOperatingTime</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cycle Count Card -->
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Siklus Pengisian</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-4xl sm:text-5xl font-extrabold">${cycles}</span>
+                <span class="text-sm text-slate-400">siklus</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                ${file.profile.isIpad
+                  ? 'Baterai iPad dirancang mempertahankan minimal 80% kapasitas pada 1.000 siklus pengisian penuh.'
+                  : 'Baterai iPhone dirancang mempertahankan minimal 80% kapasitas pada 500–1.000 siklus pengisian penuh.'}
+              </p>
+            </div>
+            <div class="pt-3 border-t border-slate-200 dark:border-console-border flex items-center justify-between text-xs">
+              <span class="text-slate-400">Batas Servis Apple</span>
+              <span class="font-semibold">80% Kapasitas</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detail mAh, Suhu & Tegangan -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 shadow-sm">
+            <p class="text-xs text-slate-400">Kapasitas Aktual</p>
+            <p class="text-lg font-bold mt-1">${rawMaxMah ? `${Number(rawMaxMah).toLocaleString('id-ID')} mAh` : '-'}</p>
+            <p class="text-[10px] font-mono text-slate-400 mt-0.5">AppleRawMaxCapacity</p>
+          </div>
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 shadow-sm">
+            <p class="text-xs text-slate-400">Kapasitas Desain (FCC)</p>
+            <p class="text-lg font-bold mt-1">${factoryMaxMah ? `${Number(factoryMaxMah).toLocaleString('id-ID')} mAh` : '-'}</p>
+            <p class="text-[10px] font-mono text-slate-400 mt-0.5">MaximumFCC</p>
+          </div>
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 shadow-sm">
+            <p class="text-xs text-slate-400">Kapasitas Qmax Maks.</p>
+            <p class="text-lg font-bold mt-1">${maxQmaxMah ? `${Number(maxQmaxMah).toLocaleString('id-ID')} mAh` : '-'}</p>
+            <p class="text-[10px] font-mono text-slate-400 mt-0.5">MaximumQmax</p>
+          </div>
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 shadow-sm">
+            <p class="text-xs text-slate-400">Kapasitas Nominal</p>
+            <p class="text-lg font-bold mt-1">${nominalMah ? `${Number(nominalMah).toLocaleString('id-ID')} mAh` : '-'}</p>
+            <p class="text-[10px] font-mono text-slate-400 mt-0.5">NominalChargeCapacity</p>
+          </div>
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 shadow-sm">
+            <p class="text-xs text-slate-400">Suhu Rata-Rata</p>
+            <p class="text-lg font-bold mt-1">${avgTemp !== undefined ? `${avgTemp} &deg;C` : '-'}</p>
+            <p class="text-[10px] font-semibold text-emerald-500 mt-0.5">${avgTemp <= 35 ? 'Normal' : 'Hangat'}</p>
+          </div>
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-4 shadow-sm">
+            <p class="text-xs text-slate-400">Tegangan Min / Maks</p>
+            <p class="text-base font-bold mt-1">${minVolt && maxVolt ? `${minVolt} / ${maxVolt} mV` : '-'}</p>
+            <p class="text-[10px] font-mono text-slate-400 mt-0.5">PackVoltage</p>
+          </div>
+        </div>
+
+        ${milestones.length > 0 ? `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 shadow-sm space-y-3">
+            <h4 class="text-sm font-bold">Riwayat Kalibrasi Milestone Siklus Baterai</h4>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              ${milestones.map(m => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200/70 dark:border-console-border">
+                  <p class="text-[11px] font-bold text-blue-600 dark:text-blue-400">Milestone #${m.stage}</p>
+                  <p class="text-sm font-bold mt-0.5">${m.cycles} siklus</p>
+                  <p class="text-xs text-slate-400 mt-0.5">Hari ke-${m.days} pemakaian</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // =========================================================================
+    // 9. PANEL 3: AKSESORI & AIRPODS
+    // =========================================================================
+    function collectUniqueAccessories(file) {
+      const map = new Map();
+      file.accessoryFirmwares.forEach(fw => {
+        if (fw.modelName && fw.manufacturerName === 'Apple') {
+          map.set(fw.modelName, { model: fw.modelName, firmware: fw.activeFirmwareVersion || '-' });
+        }
+      });
+      file.accessoryHealth.forEach(h => {
+        if (h.amn) {
+          const ex = map.get(h.amn) || { model: h.amn };
+          map.set(h.amn, { ...ex, firmware: h.sw_version || ex.firmware || '-' });
+        }
+      });
+      if (file.accessoryCrash?.accessory_machine_config) {
+        const mod = file.accessoryCrash.accessory_machine_config;
+        const ex = map.get(mod) || { model: mod };
+        map.set(mod, { ...ex, firmware: file.accessoryCrash.accessory_os_version?.trim() || ex.firmware || '-' });
+      }
+      return Array.from(map.values());
+    }
+
+    function renderAccessoriesPanel(file) {
+      const container = document.getElementById('panel-accessories');
+      const models = collectUniqueAccessories(file);
+      const hasData = models.length > 0 || file.accessoryHealth.length > 0 || file.accessoryCrash;
+
+      if (!hasData) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-8 text-center space-y-2">
+            <h3 class="text-base font-bold">Tidak Ada Aksesori Apple Terdeteksi di File Ini</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Log ini tidak mencatat koneksi AirPods, Apple Pencil, atau Magic Keyboard pada periode tersebut.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const logDateRef = file.header?.timestamp || file.metadata?.startTimestamp || '';
+      let html = '';
+
+      if (models.length > 0) {
+        html += `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 sm:p-6 shadow-sm space-y-4">
+            <h3 class="text-base font-bold">Perangkat Aksesori Apple Terdeteksi (${models.length})</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              ${models.map(item => {
+                const info = ACCESSORY_MODELS[item.model] || { name: 'Aksesori Resmi Apple', category: 'Accessory' };
+                return `
+                  <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border flex flex-col justify-between gap-3">
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-blue-600 text-white">${escapeHtml(item.model)}</span>
+                        <span class="text-[11px] font-medium text-slate-400">${escapeHtml(info.category)}</span>
+                      </div>
+                      <p class="text-sm font-semibold mt-2.5 leading-snug">${escapeHtml(info.name)}</p>
+                    </div>
+                    <div class="pt-2.5 border-t border-slate-200 dark:border-console-border flex items-center justify-between text-xs">
+                      <span class="text-slate-400">Versi Firmware</span>
+                      <span class="font-mono font-semibold">${escapeHtml(item.firmware)}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (file.accessoryHealth.length > 0) {
+        const ah = file.accessoryHealth[0];
+        const temp = file.accessoryTemp[0] || {};
+        const plat = file.accessoryPlatform[0] || {};
+        const modelInfo = ACCESSORY_MODELS[ah.amn]?.name || 'Aksesori Apple';
+        const firstActiveDate = calculateActivationDate(logDateRef, ah.time_in_field_days);
+
+        html += `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">Statistik Baterai & Usia Pakai</span>
+                <h3 class="text-base sm:text-lg font-bold mt-0.5">${escapeHtml(ah.amn)} &mdash; ${escapeHtml(modelInfo)}</h3>
+              </div>
+              <span class="text-xs font-mono bg-slate-100 dark:bg-console-card px-3 py-1 rounded-full self-start">Firmware: ${escapeHtml(ah.sw_version || '-')}</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                <p class="text-xs text-slate-400">Siklus Pengisian Casing</p>
+                <p class="text-3xl font-extrabold text-blue-600 dark:text-blue-400 mt-1">${ah.cycle_count ?? '-'} <span class="text-sm font-medium">siklus</span></p>
+                <p class="text-[11px] font-mono text-slate-400 mt-1">cycle_count</p>
+              </div>
+
+              <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                <p class="text-xs text-slate-400">Usia Pemakaian (Time in Field)</p>
+                <p class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">${ah.time_in_field_days ?? '-'} <span class="text-sm font-medium">hari</span></p>
+                <p class="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1 font-semibold">
+                  ${firstActiveDate ? `Aktivasi pertama: ~${firstActiveDate}` : 'Dihitung sejak keluar mode pabrik'}
+                </p>
+              </div>
+
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-xs text-slate-400">Suhu Rata-Rata / Maksimum</p>
+                <p class="text-xl font-bold mt-1">${ah.temp_batt_avg_C ?? temp.case_dischr_avg ?? '-'}&deg;C <span class="text-xs font-normal text-slate-400">(Maks ${ah.temp_batt_max_C ?? temp.case_dischr_max ?? '-'}&deg;C)</span></p>
+                ${temp.l_max || temp.r_max ? `<p class="text-[11px] text-slate-400 mt-1">Earbud Kiri maks ${temp.l_max}&deg;C &bull; Kanan maks ${temp.r_max}&deg;C</p>` : '<p class="text-[11px] text-slate-400 mt-1">Suhu sel baterai casing</p>'}
+              </div>
+
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-xs text-slate-400">Kapasitas mAh / BH (%)</p>
+                <p class="text-sm font-bold mt-1.5">Dikunci oleh Sistem Apple</p>
+                <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">Apple menyembunyikan kapasitas mAh AirPods (<code class="font-mono">capacity_mAh: 0</code>) pada log publik.</p>
+              </div>
+            </div>
+
+            ${plat.shutdown_count !== undefined ? `
+              <div class="pt-3 border-t border-slate-200 dark:border-console-border flex flex-wrap gap-4 text-xs text-slate-400">
+                <span>Total Wake: <strong class="text-slate-900 dark:text-white">${plat.wake_count ?? 0}</strong></span>
+                <span>Sleep Entry: <strong class="text-slate-900 dark:text-white">${plat.sleep_entry_count ?? 0}</strong></span>
+                <span>Shutdown Count: <strong class="text-slate-900 dark:text-white">${plat.shutdown_count ?? 0}</strong></span>
+                <span>Crash Count Internal: <strong class="text-slate-900 dark:text-white">${plat.crash_cnt ?? 0}</strong></span>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      if (file.accessoryCrash && !file.accessoryHealth.length) {
+        html += `
+          <div class="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-bold text-amber-600 dark:text-amber-400">File Ini Berisi Laporan Crash Firmware Aksesori (bug_type: 305)</p>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Buka tab <strong>Diagnosa & Crash</strong> untuk melihat rincian penyebab HARDFAULT, sisa memori heap, dan daftar task RTKitOS.</p>
+            </div>
+            <button type="button" onclick="switchTab('crash')" class="text-xs font-bold px-4 py-2 rounded-xl bg-amber-600 text-white hover:bg-amber-500 shrink-0 self-start sm:self-auto">
+              Lihat Analisa Crash &rarr;
+            </button>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 10. PANEL 4: PEMBACA LOG CRASH & DIAGNOSTIK MENDALAM
+    // =========================================================================
+    function renderCrashPanel(file) {
+      const container = document.getElementById('panel-crash');
+      const sections = [];
+
+      // A. ACCESSORY CRASH (bug_type: 305)
+      if (file.accessoryCrash) {
+        const c = file.accessoryCrash;
+        const firstLog = c.crashlogs?.[0]?.crashlog || {};
+        const modCode = c.accessory_machine_config || 'Tidak diketahui';
+        const modInfo = ACCESSORY_MODELS[modCode]?.name || 'Aksesori Audio Apple';
+        const panicType = firstLog.panic || 'HARDFAULT';
+        const heapStr = firstLog['heap-usage'] || '';
+        const heapMatch = heapStr.match(/(\d+)\s*\/\s*(\d+)/);
+        const heapPct = heapMatch ? ((Number(heapMatch[1]) / Number(heapMatch[2])) * 100).toFixed(2) : null;
+        const tasks = firstLog.tasks || [];
+        const faultingTaskObj = tasks.find(t => t.description && t.description.trim().startsWith('*'));
+        const faultingTaskName = faultingTaskObj ? faultingTaskObj.description.trim() : (firstLog['call-stack']?.['stack-description'] || 'uarpL4Service');
+        const isFirmwareUpdateRelated = /uarp/i.test(faultingTaskName);
+
+        sections.push(`
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-amber-500/35 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-console-border">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">bug_type: 305 &bull; AccessoryCrash</span>
+                  <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400">${escapeHtml(panicType)}</span>
+                </div>
+                <h3 class="text-lg font-bold mt-1.5">${escapeHtml(modCode)} &mdash; ${escapeHtml(modInfo)}</h3>
+              </div>
+              <span class="text-xs font-mono bg-slate-100 dark:bg-console-card px-3 py-1.5 rounded-xl self-start">RTKitOS ${escapeHtml(c.accessory_os_version?.trim() || '-')}</span>
+            </div>
+
+            <!-- Penjelasan Akar Masalah & Solusi -->
+            <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-2 text-xs sm:text-sm">
+              <p class="font-bold text-amber-700 dark:text-amber-300">Diagnosa Akar Masalah:</p>
+              <p class="leading-relaxed">
+                ${isFirmwareUpdateRelated
+                  ? `Firmware di dalam casing <strong>${escapeHtml(modCode)}</strong> mengalami <em>restart</em> sementara akibat layanan pembaruan firmware otomatis (<code class="font-mono">uarpL4Service</code>) kehabisan kapasitas memori sementara (<em>heap</em> terpakai ${heapPct ? heapPct + '%' : heapStr}). <strong>Ini bukan kerusakan pada iPad/iPhone Anda.</strong>`
+                  : `Subsistem firmware aksesori mengalami gangguan (<code class="font-mono">${escapeHtml(panicType)}</code>) pada proses <code class="font-mono">${escapeHtml(faultingTaskName)}</code> dan melakukan restart otomatis.`
+                }
+              </p>
+              <p class="text-xs text-slate-600 dark:text-slate-300 pt-1">
+                <strong>Saran Tindakan:</strong> Masukkan kedua AirPods ke dalam casing, tutup casing, sambungkan ke kabel daya USB-C, dan letakkan di dekat iPad yang terhubung Wi-Fi selama &plusmn;30 menit agar proses update firmware selesai sempurna.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Penggunaan Memori Heap -->
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-400">Penggunaan Memori Heap</span>
+                  <span class="font-mono font-bold ${heapPct && Number(heapPct) > 95 ? 'text-rose-500' : ''}">${heapPct ? `${heapPct}% penuh` : ''}</span>
+                </div>
+                <p class="font-mono text-sm font-bold">${escapeHtml(heapStr || '-')}</p>
+                ${heapPct ? `
+                  <div class="w-full h-2.5 bg-slate-200 dark:bg-console-surface rounded-full overflow-hidden">
+                    <div class="h-full bg-rose-500 rounded-full" style="width: ${Math.min(100, Number(heapPct))}%"></div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Faulting Task -->
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border space-y-1.5">
+                <p class="text-xs text-slate-400">Task Pemicu (*Faulting Task)</p>
+                <p class="font-mono text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-400 break-all">${escapeHtml(faultingTaskName)}</p>
+                <p class="text-[11px] text-slate-400">Exception: ${escapeHtml(firstLog.exception || '-')} &bull; Core: ${escapeHtml(c.crashlogs?.[0]?.core || 'AP')}</p>
+              </div>
+            </div>
+
+            ${firstLog.registers ? `
+              <div class="space-y-2">
+                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Register CPU & Call Stack</p>
+                <pre class="p-3.5 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto leading-relaxed">${escapeHtml(firstLog.registers)}</pre>
+              </div>
+            ` : ''}
+
+            ${tasks.length > 0 ? `
+              <details open class="rounded-xl border border-slate-200 dark:border-console-border overflow-hidden">
+                <summary class="p-3.5 bg-slate-50 dark:bg-console-card text-xs font-bold cursor-pointer">
+                  Daftar Proses RTKitOS (${tasks.length} Task) &mdash; Tanda (*) adalah proses yang crash
+                </summary>
+                <div class="p-3.5 bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto space-y-1">
+                  ${tasks.map(t => {
+                    const isFault = t.description && t.description.trim().startsWith('*');
+                    return `<div class="${isFault ? 'text-amber-300 font-bold bg-amber-500/10 px-2 py-0.5 rounded' : 'text-slate-300'}">${escapeHtml(t.description || '')}</div>`;
+                  }).join('')}
+                </div>
+              </details>
+            ` : ''}
+          </div>
+        `);
+      }
+
+      // B. KERNEL PANIC (bug_type: 210 / 110 / panicString)
+      if (file.panicPayload) {
+        const pp = file.panicPayload;
+        const pStr = pp.panicString || file.rawPanicText || '';
+        const matchedPatterns = PANIC_PATTERNS.filter(pat => pat.regex.test(pStr));
+
+        sections.push(`
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-rose-500/40 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-console-border">
+              <div>
+                <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">bug_type: ${escapeHtml(file.bugType)} &bull; Kernel Panic</span>
+                <h3 class="text-lg font-bold mt-1.5">Laporan Restart Mendadak Sistem (Kernel Panic)</h3>
+              </div>
+              <span class="text-xs font-mono bg-slate-100 dark:bg-console-card px-3 py-1.5 rounded-xl self-start">Build: ${escapeHtml(pp.build || '-')}</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-slate-400">Model Perangkat</p>
+                <p class="font-mono font-bold mt-1">${escapeHtml(pp.product || '-')}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-slate-400">Chipset (SoC ID)</p>
+                <p class="font-mono font-bold mt-1">${escapeHtml(pp.socId || '-')}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-slate-400">Versi Bootloader (iBoot)</p>
+                <p class="font-mono font-bold mt-1 truncate">${escapeHtml(pp.iBootVersion || '-')}</p>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-slate-400">Debugger / OS</p>
+                <p class="font-mono font-bold mt-1 truncate">${escapeHtml(pp.crashReporterKey ? 'Terverifikasi' : (file.header?.os_version || '-'))}</p>
+              </div>
+            </div>
+
+            <!-- Hasil Diagnosa Otomatis Pola Panic -->
+            <div class="space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Hasil Pencocokan Pola Akar Masalah</h4>
+              ${matchedPatterns.length > 0 ? matchedPatterns.map(mp => `
+                <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-1.5 text-xs sm:text-sm">
+                  <p class="font-bold text-rose-700 dark:text-rose-300">${escapeHtml(mp.title)}</p>
+                  <p class="leading-relaxed"><strong>Penyebab:</strong> ${escapeHtml(mp.cause)}</p>
+                  <p class="text-slate-600 dark:text-slate-300"><strong>Rekomendasi:</strong> ${escapeHtml(mp.advice)}</p>
+                </div>
+              `).join('') : `
+                <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs sm:text-sm">
+                  <p class="font-bold text-amber-700 dark:text-amber-300">Kernel Panic Terdeteksi</p>
+                  <p class="mt-1">Periksa baris awal <code class="font-mono">panic(cpu ...)</code> di bawah untuk melihat modul driver atau komponen yang memicu restart.</p>
+                </div>
+              `}
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Isi Lengkap panicString</span>
+                <button type="button" onclick="copyToClipboard(document.getElementById('panicStringRawBox').textContent, 'panicString')" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                  Salin panicString
+                </button>
+              </div>
+              <pre id="panicStringRawBox" class="p-4 rounded-xl bg-slate-900 text-rose-200 font-mono text-xs overflow-x-auto leading-relaxed whitespace-pre-wrap">${escapeHtml(pStr || 'Tidak ada teks panicString.')}</pre>
+            </div>
+          </div>
+        `);
+      }
+
+      // C. JETSAM EVENT (bug_type: 298 — RAM PENUH)
+      if (file.jetsamPayload) {
+        const jp = file.jetsamPayload;
+        const pageSize = Number(jp.pageSize || 16384);
+        const processes = Array.isArray(jp.processes) ? [...jp.processes] : [];
+        processes.sort((a, b) => (b.rpages || 0) - (a.rpages || 0));
+
+        sections.push(`
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-purple-500/35 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-console-border">
+              <div>
+                <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">bug_type: 298 &bull; JetsamEvent</span>
+                <h3 class="text-lg font-bold mt-1.5">Laporan Pembersihan Memori RAM (JetsamEvent)</h3>
+              </div>
+              <span class="text-xs font-mono bg-slate-100 dark:bg-console-card px-3 py-1.5 rounded-xl self-start">Page Size: ${(pageSize / 1024).toFixed(0)} KB</span>
+            </div>
+
+            <div class="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs sm:text-sm space-y-1.5">
+              <p class="font-bold text-purple-700 dark:text-purple-300">Apa yang Terjadi?</p>
+              <p class="leading-relaxed">
+                Kapasitas RAM perangkat penuh sehingga manajemen memori iPadOS/iOS (<strong>Jetsam</strong>) menghentikan proses latar belakang atau proses yang melewati batas memori untuk menjaga sistem tetap responsif. Proses terbesar saat kejadian: <code class="font-mono font-bold">${escapeHtml(jp.largestProcess || (processes[0]?.name || '-'))}</code>.
+              </p>
+            </div>
+
+            ${processes.length > 0 ? `
+              <div class="space-y-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Daftar Proses Pemakan RAM Terbesar (${processes.length} Proses)</h4>
+                <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-console-border">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-100 dark:bg-console-card border-b border-slate-200 dark:border-console-border">
+                      <tr>
+                        <th class="py-2.5 px-3.5 font-semibold">Nama Proses</th>
+                        <th class="py-2.5 px-3.5 font-semibold">PID</th>
+                        <th class="py-2.5 px-3.5 font-semibold">Penggunaan RAM</th>
+                        <th class="py-2.5 px-3.5 font-semibold">Alasan Terminasi (Reason)</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-console-border">
+                      ${processes.slice(0, 25).map(proc => {
+                        const mb = proc.rpages ? ((Number(proc.rpages) * pageSize) / (1024 * 1024)).toFixed(1) : '-';
+                        const isKilled = Boolean(proc.reason);
+                        return `
+                          <tr class="${isKilled ? 'bg-purple-500/5' : ''}">
+                            <td class="py-2.5 px-3.5 font-mono font-bold">${escapeHtml(proc.name || '-')}</td>
+                            <td class="py-2.5 px-3.5 font-mono text-slate-400">${escapeHtml(proc.pid ?? '-')}</td>
+                            <td class="py-2.5 px-3.5 font-mono font-semibold">${mb !== '-' ? `${mb} MB` : '-'} <span class="text-[10px] text-slate-400">(${proc.rpages ?? 0} pages)</span></td>
+                            <td class="py-2.5 px-3.5">
+                              ${proc.reason
+                                ? `<span class="font-mono text-[11px] px-2 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold">${escapeHtml(proc.reason)}</span>`
+                                : '<span class="text-slate-400">Aktif (Tidak dihentikan)</span>'
+                              }
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `);
+      }
+
+      // D. APP CRASH / EXC_RESOURCE (bug_type: 308 / 309 / 109)
+      if (file.appCrashPayload && !file.accessoryCrash && !file.panicPayload && !file.jetsamPayload) {
+        const ac = file.appCrashPayload;
+        const procName = ac.procName || ac.name || 'Proses Tidak Diketahui';
+        const bundleId = ac.bundleInfo?.CFBundleIdentifier || ac.coalitionName || '-';
+        const excType = ac.exception?.type || ac.exception?.signal || '-';
+        const termReason = ac.termination?.indicator || ac.termination?.reasons?.join(', ') || '-';
+
+        sections.push(`
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-amber-500/35 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-console-border">
+              <div>
+                <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">bug_type: ${escapeHtml(file.bugType)} &bull; App / Resource Crash</span>
+                <h3 class="text-lg font-bold mt-1.5">${escapeHtml(procName)}</h3>
+                <p class="text-xs font-mono text-slate-400">${escapeHtml(bundleId)}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-xs text-slate-400">Jenis Eksepsi (Exception)</p>
+                <p class="font-mono font-bold mt-1">${escapeHtml(excType)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border">
+                <p class="text-xs text-slate-400">Alasan Penghentian (Termination)</p>
+                <p class="font-mono font-bold mt-1">${escapeHtml(termReason)}</p>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      // E. JIKA FILE ADALAH TELEMETRI 211 NORMAL (TIDAK ADA CRASH)
+      if (sections.length === 0) {
+        const internalAlerts = file.logWritingEntries.filter(lw => {
+          const info = getBugTypeInfo(lw.bug_type);
+          return info.category !== 'normal';
+        });
+
+        sections.push(`
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-emerald-500/30 p-6 sm:p-8 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-500 mx-auto flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold">Tidak Ada Crash Sistem pada File Ini (bug_type: ${escapeHtml(file.bugType)})</h3>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
+              File <code class="font-mono">${escapeHtml(file.fileName)}</code> adalah laporan telemetri rutin sistem (<code class="font-mono">${escapeHtml(file.bugInfo.title)}</code>), bukan laporan kerusakan perangkat.
+            </p>
+            ${internalAlerts.length > 0 ? `
+              <div class="pt-3 max-w-xl mx-auto text-left p-4 rounded-xl bg-slate-50 dark:bg-console-card border border-slate-200 dark:border-console-border space-y-2">
+                <p class="text-xs font-bold">Catatan Aktivitas Log Lain di Hari yang Sama (dari LogWritingUsage):</p>
+                <div class="flex flex-wrap gap-2">
+                  ${internalAlerts.map(ia => {
+                    const info = getBugTypeInfo(ia.bug_type);
+                    return `<button type="button" onclick="jumpToBugType('${escapeHtml(ia.bug_type)}')" class="text-xs px-2.5 py-1 rounded-lg border font-medium ${getSeverityBadgeClasses(info.category)}">bug_type ${escapeHtml(ia.bug_type)} (${ia.Count}x) &bull; ${escapeHtml(info.title)}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `);
+      }
+
+      container.innerHTML = sections.join('');
+    }
+
+    // =========================================================================
+    // 11. PANEL 5: KAMUS BUG_TYPE INTERAKTIF
+    // =========================================================================
+    function setDictFilter(filterVal) {
+      dictFilter = filterVal;
+      document.querySelectorAll('.dict-filter-btn').forEach(btn => {
+        if (btn.dataset.dictFilter === filterVal) {
+          btn.className = 'dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white';
+        } else {
+          btn.className = 'dict-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-console-card text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+        }
+      });
+      renderDictionaryPanel();
+    }
+
+    function jumpToBugType(code) {
+      dictFilter = 'all';
+      setDictFilter('all');
+      document.getElementById('dictSearchInput').value = code;
+      renderDictionaryPanel();
+      switchTab('dictionary');
+    }
+
+    function renderDictionaryPanel() {
+      const query = (document.getElementById('dictSearchInput')?.value || '').trim().toLowerCase();
+      const grid = document.getElementById('dictionaryGrid');
+
+      // Kumpulkan semua kode bug_type yang muncul di file yang sedang dimuat
+      const presentCodes = new Set();
+      loadedFiles.forEach(f => {
+        if (f.bugType) presentCodes.add(String(f.bugType));
+        f.logWritingEntries.forEach(lw => {
+          if (lw.bug_type) presentCodes.add(String(lw.bug_type));
+        });
+      });
+
+      const filtered = BUG_TYPE_CATALOG.filter(item => {
+        if (dictFilter !== 'all' && item.category !== dictFilter) return false;
+        if (!query) return true;
+        return (
+          item.code.toLowerCase().includes(query) ||
+          item.title.toLowerCase().includes(query) ||
+          item.desc.toLowerCase().includes(query) ||
+          item.filePattern.toLowerCase().includes(query)
+        );
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="md:col-span-2 bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-8 text-center text-xs sm:text-sm text-slate-400">
+            Tidak ditemukan kode <code class="font-mono">bug_type</code> yang cocok dengan pencarian Anda.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => {
+        const isInUserFiles = presentCodes.has(item.code);
+        const badgeCls = getSeverityBadgeClasses(item.category);
+
+        return `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border ${isInUserFiles ? 'border-blue-500/50 ring-1 ring-blue-500/20' : 'border-slate-200 dark:border-console-border'} p-5 shadow-sm flex flex-col justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-sm font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-console-card text-white border border-slate-700">bug_type: ${escapeHtml(item.code)}</span>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeCls}">${escapeHtml(item.severityLabel)}</span>
+                </div>
+                ${isInUserFiles ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-600 text-white">Ada di File Anda</span>` : ''}
+              </div>
+
+              <h4 class="text-sm sm:text-base font-bold">${escapeHtml(item.title)}</h4>
+              <p class="text-[11px] font-mono text-slate-400 break-all">Nama File: ${escapeHtml(item.filePattern)}</p>
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(item.desc)}</p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-200/70 dark:border-console-border text-xs">
+              <span class="font-semibold text-blue-600 dark:text-blue-400">Tindakan:</span>
+              <span class="text-slate-500 dark:text-slate-400">${escapeHtml(item.action)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 12. PANEL 6: PENJELAJAH SEMUA DATA (RAW JSON EXPLORER)
+    // =========================================================================
+    function renderExplorerPanel() {
+      const activeFile = loadedFiles.find(f => f.id === activeFileId) || loadedFiles[0];
+      if (!activeFile) return;
+
+      const query = (document.getElementById('explorerSearchInput')?.value || '').trim().toLowerCase();
+      const items = activeFile.allMetrics.filter(item => {
+        if (!query) return true;
+        return (
+          (item.name && item.name.toLowerCase().includes(query)) ||
+          JSON.stringify(item.message).toLowerCase().includes(query)
+        );
+      });
+
+      document.getElementById('explorerCountDisplay').textContent = items.length;
+      const listEl = document.getElementById('explorerList');
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border p-8 text-center text-xs sm:text-sm text-slate-400">
+            Tidak ditemukan entri yang cocok dengan kata kunci pencarian Anda.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items.map((item, idx) => {
+        const prettyJson = JSON.stringify(item.message, null, 2);
+        const period = item.aggregationPeriod ? `<span class="text-[10px] bg-blue-500/15 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded font-semibold">${escapeHtml(item.aggregationPeriod)}</span>` : '';
+        const previewKeys = Object.keys(item.message || {}).slice(0, 4).map(k => `${k}: ${JSON.stringify(item.message[k])}`).join(' • ');
+
+        return `
+          <details class="group bg-white dark:bg-console-surface rounded-2xl border border-slate-200 dark:border-console-border shadow-sm overflow-hidden">
+            <summary class="p-4 cursor-pointer list-none flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-console-card/60 transition-colors">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[11px] font-mono text-slate-400">#${item.index}</span>
+                  <span class="font-mono text-xs sm:text-sm font-bold break-all">${escapeHtml(item.name)}</span>
+                  ${period}
+                </div>
+                <p class="text-xs text-slate-400 truncate mt-1 font-mono">${escapeHtml(previewKeys)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <button
+                  type="button"
+                  onclick="event.preventDefault(); event.stopPropagation(); copyToClipboard(document.getElementById('raw-json-${idx}').textContent, 'JSON metrik')"
+                  class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 px-2.5 py-1.5 rounded-lg transition-colors"
+                >
+                  Salin JSON
+                </button>
+                <span class="text-xs text-slate-400 group-open:rotate-180 transition-transform">&#9662;</span>
+              </div>
+            </summary>
+            <div class="p-4 bg-slate-950 text-slate-100 border-t border-slate-800 overflow-x-auto">
+              <pre id="raw-json-${idx}" class="text-xs font-mono leading-relaxed">${escapeHtml(prettyJson)}</pre>
+            </div>
+          </details>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 13. 4 CONTOH LOG LENGKAP UNTUK PENGUJIAN INSTAN
+    // =========================================================================
+    const SAMPLE_LOGS = {
+      analytics: {
+        fileName: 'Analytics-2026-12-14-090021.ips.ca.synced',
+        content: [
+          '{"bug_type":"211","timestamp":"2026-12-14 09:00:21.00 +0900","os_version":"iPhone OS 27.2.1 (24B156)","roots_installed":0,"incident_id":"75EC6DAC-49AA-448C-B5CD-18851FD98F44"}',
+          '{"TopCategory1":"Social Networking","TopCategory2":"Entertainment","TopCategory3":"Utilities","WiFiChipset":"4387","_marker":"<metadata>","_preferredUserInterfaceLanguage":"en-ID","basebandChipset":"<unknown>","currentCountry":"Indonesia","deviceCapacity":128,"dramSize":7.5,"isDualSim":false,"market":"North Maluku","productSku":"LL/A","startTimestamp":"2026-12-13T00:00:00Z"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"bug_type":"298","error":null,"saved":1},"name":"LogWritingUsage"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"bug_type":"305","error":null,"saved":1},"name":"LogWritingUsage"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"activeFirmwareVersion":"9.1.47.0","manufacturerName":"Apple","modelName":"A3048"},"name":"com_apple_aud_uarp_ActiveFirmware__mfi_firmware"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":2,"activeFirmwareVersion":"9.1.47.0","manufacturerName":"Apple","modelName":"A3047"},"name":"com_apple_aud_uarp_ActiveFirmware__mfi_firmware"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":42,"activeFirmwareVersion":"9.1.47.0","manufacturerName":"Apple","modelName":"A2968"},"name":"com_apple_aud_uarp_ActiveFirmware__mfi_firmware"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"amn":"A2968","crash_cnt":3,"shutdown_count":46,"sleep_entry_count":45,"sw_version":"9B47","tif":478,"wake_count":45},"name":"st_platform_daily_v11"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"amn":"A2968","case_dischr_avg":21,"case_dischr_max":23,"l_avg":24,"l_max":33,"r_avg":24,"r_max":34,"sw_version":"9B47","tif":478},"name":"temperature_daily_v4"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"isDEP":false,"isMDMEnrolled":false,"isSharediPad":false,"isSupervised":false,"isUserEnrollment":false},"name":"MDM_EnrollmentType"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":383,"awake":1,"charging":0,"lpm":0,"onCell":null,"onWrist":null,"pluggedIn":0,"screenOn":1,"sum_of_duration":6900},"name":"RawDeviceStateHistogram"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"amn":"A2968","capacity_mAh":0,"cycle_count":44,"sw_version":"9B47","temp_batt_avg_C":25,"temp_batt_max_C":43,"temp_batt_min_C":18,"tif":478,"time_in_field_days":478,"voltage_max_mV":4312,"voltage_min_mV":3623},"name":"healthV3Metric_v4"}',
+          '{"aggregationPeriod":"Daily","message":{"BatteryPackID":0,"Count":2,"last_value_AppleRawMaxCapacity":6726,"last_value_AverageTemperature":27,"last_value_BatteryHealthMetric":88,"last_value_BatterySerialChanged":false,"last_value_CycleCount":344,"last_value_LifetimeUPOCount":0,"last_value_MaximumCapacityPercent":90,"last_value_MaximumFCC":8034,"last_value_MaximumPackVoltage":4352,"last_value_MaximumQmax":8266,"last_value_MinimumPackVoltage":3211,"last_value_NominalChargeCapacity":6875,"last_value_OriginalBattery":1,"last_value_TotalOperatingTime":41318,"milestone_cycle_count_at_capacity_0":3,"milestone_cycle_count_at_capacity_1":12,"milestone_cycle_count_at_capacity_2":24,"milestone_cycle_count_at_capacity_3":38,"milestone_time_in_field_timestamp_days_0":25,"milestone_time_in_field_timestamp_days_1":90,"milestone_time_in_field_timestamp_days_2":180,"milestone_time_in_field_timestamp_days_3":365},"name":"BatteryConfigValueHistogramFinal_V2"}',
+          '{"_marker":"<end-of-file>"}'
+        ].join('\n')
+      },
+      analyticsPrevDay: {
+        fileName: 'Analytics-2026-12-08-090008.ips.ca.synced',
+        content: [
+          '{"bug_type":"211","timestamp":"2026-12-08 09:00:08.00 +0900","os_version":"iPhone OS 27.2.1 (24B156)","roots_installed":0,"incident_id":"11AC6DAC-49AA-448C-B5CD-18851FD98F11"}',
+          '{"_marker":"<metadata>","basebandChipset":"<unknown>","currentCountry":"Indonesia","deviceCapacity":128,"dramSize":7.5,"productSku":"LL/A"}',
+          '{"aggregationPeriod":"Daily","message":{"Count":1,"isSharediPad":false},"name":"MDM_EnrollmentType"}',
+          '{"aggregationPeriod":"Daily","message":{"BatteryPackID":0,"last_value_AppleRawMaxCapacity":6780,"last_value_AverageTemperature":26,"last_value_BatteryHealthMetric":89,"last_value_BatterySerialChanged":false,"last_value_CycleCount":338,"last_value_MaximumCapacityPercent":90,"last_value_MaximumFCC":8034,"last_value_NominalChargeCapacity":6910,"last_value_OriginalBattery":1},"name":"BatteryConfigValueHistogramFinal_V2"}'
+        ].join('\n')
+      },
+      accessoryCrash: {
+        fileName: 'AccessoryCrash-2026-12-14-150208.ips',
+        content: [
+          '{"bug_type":"305","timestamp":"2026-12-14 15:02:08.00 +0900","os_version":"iPhone OS 27.2.1 (24B156)","roots_installed":0,"incident_id":"9A0A4648-2EC8-478A-BD98-42829F1587A1"}',
+          '{"accessory_machine_config":"A2968","crashTime":"0x0000000022e2786a","log-version":"1.0","crashlogs":[{"crashlog":{"heap-usage":"118760 / 118784","uuid":"d8b39358-6995-37a5-954d-59d2996ae6d9","panic":"HARDFAULT","call-stack":{"stack-description":"Faulting task 12 Call Stack:","stack":["0x000000000800a230","0x000000000802fc38","0x0000000008013a74"]},"registers":"ipsr=0x00000003(Hardfault) cfsr=0x00000001 mmfar=0x40000000\\nFaulting pc=0x0800a230  sp=0x20013050  lr=0x0800a22b","exception":"0x8","tasks":[{"description":"  0 power | 000/000 |   368/1024  | RUNNABLE | 0x20001560"},{"description":"  1 main | 015/015 |  2104/4096  | RUNNABLE | 0"},{"description":"  8 budSMRight | 015/015 |  1544/2048  | SEMWAIT | 0x20014d98"},{"description":"  9 budSMLeft | 015/015 |  1736/2048  | SEMWAIT | 0x200144e8"},{"description":" 10 fwupWorker | 015/015 |   232/1536  | SEMWAIT | 0x20013d08"},{"description":"*12 uarpL4Service | 015/015 |  1744/2560  | RUNNABLE | 0"}]},"core":"AP"}],"accessory_type":"audio","accessory_os_version":"9B47 "}'
+        ].join('\n')
+      },
+      jetsam: {
+        fileName: 'JetsamEvent-2026-12-13-184412.ips',
+        content: [
+          '{"bug_type":"298","timestamp":"2026-12-13 18:44:12.00 +0900","os_version":"iPhone OS 27.2.1 (24B156)","incident_id":"3388AABB-1122-4455-9988-CCDDEEFF0011"}',
+          '{"product":"iPad14,8","pageSize":16384,"largestProcess":"Procreate","processes":[{"name":"Procreate","pid":412,"rpages":142500,"reason":"per-process-limit"},{"name":"Safari","pid":389,"rpages":68400,"reason":"vm-pageshortage"},{"name":"SpringBoard","pid":54,"rpages":31200},{"name":"mediaserverd","pid":88,"rpages":19450}]}'
+        ].join('\n')
+      },
+      panic: {
+        fileName: 'panic-full-2026-12-11-041905.ips',
+        content: [
+          '{"bug_type":"210","timestamp":"2026-12-11 04:19:05.00 +0900","os_version":"iPhone OS 27.2.1 (24B156)","incident_id":"FF009988-7766-5544-3322-1100AABBCCDD"}',
+          '{"build":"iPhone OS 27.2.1 (24B156)","product":"iPad14,8","socId":"0x00008122","iBootVersion":"iBoot-10151.81.1","panicString":"panic(cpu 0 caller 0xfffffe001a2b3c4d): Userspace watchdog timeout: no successful checkins from Thermalmonitord in 180 seconds\\nservice returned not alive with context : is_alive_func returned unhealthy : Thermalmonitord - missing sensor(s): mic1\\nDebugger message: panic\\nOS version: 24B156\\nKernel version: Darwin Kernel Version 26.2.0"}'
+        ].join('\n')
+      }
+    };
+
+    function loadSample(key) {
+      const sample = SAMPLE_LOGS[key];
+      if (!sample) return;
+      const parsed = parseLogContent(sample.content, sample.fileName);
+      if (parsed) {
+        upsertLoadedFile(parsed);
+        renderWorkspace(true);
+        showToast(`Contoh "${sample.fileName}" dimuat!`, 'success');
+      }
+    }
+
+    function loadAllSamplesBatch() {
+      ['analyticsPrevDay', 'analytics', 'accessoryCrash', 'jetsam', 'panic'].forEach(k => {
+        const s = SAMPLE_LOGS[k];
+        const parsed = parseLogContent(s.content, s.fileName);
+        if (parsed) upsertLoadedFile(parsed);
+      });
+      activeFileId = loadedFiles[1]?.id || loadedFiles[0]?.id;
+      renderWorkspace(false);
+      switchTab('overview');
+      showToast('5 contoh log berhasil dimuat sekaligus (Mode Batch)!', 'success');
+    }
+
+    // Inisialisasi awal kamus bug_type
+    renderDictionaryPanel();
+  </script>
+</body>
+</html>
